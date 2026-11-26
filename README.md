@@ -14,7 +14,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - **theme**: tema MacTahoe (GTK, iconos y cursor) con efecto cristal y el logo de Arch, más las extensiones User Themes, Dash to Dock y Blur my Shell. El color de acento se elige en el menú (`ACCENT`).
 - **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `Agave Nerd Font Mono 12` como fuente de la terminal.
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.
-- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI, VS Code (con la fuente `'Agave Nerd Font Mono'`) y git: ajustes recomendados si no los tienes, y te pide nombre y email si faltan.
+- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI, VS Code (extensiones y `settings.json` de `claude-setup`, o de la copia en `files/vscode/`) y git: ajustes recomendados si no los tienes, y te pide nombre y email si faltan.
 
 ## Requisitos
 
@@ -51,6 +51,11 @@ La primera ejecución detecta el hardware (CPU, GPU, portátil, sistema de archi
 
 - Ese fichero puede editarse a mano.
 - Las ejecuciones siguientes lo reutilizan sin preguntar. Usa `--menu` para cambiarlo.
+- `CLAUDE_SETUP_DIR`: ruta de tu repo `claude-setup` (por defecto `~/Proyectos/claude-setup`). Si no existe, VS Code se configura con la copia de `files/vscode/`. Para actualizar esa copia:
+
+  ```bash
+  cp ~/Proyectos/claude-setup/config/vscode/{extensions.txt,settings.json} files/vscode/
+  ```
 
 ## Registro
 

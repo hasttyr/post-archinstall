@@ -2,6 +2,7 @@
 # Sourced by install.sh; entry point is module_dev.
 
 _VSCODE_FONT="'Agave Nerd Font Mono'"
+_DEV_FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)"
 
 # State queries (test seams).
 _fnm_has_lts() { fnm list 2> /dev/null | grep -qi lts; }
@@ -9,6 +10,7 @@ _fnm_has_lts() { fnm list 2> /dev/null | grep -qi lts; }
 _is_subvolume() { [[ "$(stat -c %i "$1" 2> /dev/null)" == 256 ]]; }
 _git_get() { git config --global --get "$1" 2> /dev/null; }
 _git_ask() { whiptail --title "Git" --inputbox "$1" 10 60 3>&1 1>&2 2>&3; }
+_vscode_installed_exts() { code --list-extensions 2> /dev/null | tr '[:upper:]' '[:lower:]'; }
 _gh_logged_in() { gh auth status > /dev/null 2>&1; }
 
 # Non-personal git defaults; set only when the key is unset.
@@ -24,6 +26,31 @@ _GIT_DEFAULTS=(
   merge.conflictStyle=zdiff3
   "core.editor=code --wait"
 )
+
+# _vscode_src: claude-setup's VS Code config when present, else the copy vendored in files/vscode.
+_vscode_src() {
+  local d="${CLAUDE_SETUP_DIR:-$HOME/Proyectos/claude-setup}/config/vscode"
+  [[ -d "$d" ]] && echo "$d" || echo "$_DEV_FILES_DIR/vscode"
+}
+
+# _dev_vscode <settings.json>: install listed extensions; copy settings only when absent.
+_dev_vscode() {
+  local dst=$1 src id have
+  src=$(_vscode_src)
+  have=" $(_vscode_installed_exts | tr '\n' ' ') "
+  while IFS= read -r id || [[ -n "$id" ]]; do
+    id=${id%$'\r'}
+    [[ -z "$id" || "$id" == \#* ]] && continue
+    [[ "$have" == *" ${id,,} "* ]] && continue
+    soft_run code --install-extension "$id"
+  done < "$src/extensions.txt"
+  if [[ -e "$dst" ]]; then
+    note "Ya tienes $dst: compáralo a mano con $src/settings.json"
+  else
+    [[ "$DRY_RUN" == 1 ]] || mkdir -p "$(dirname "$dst")"
+    write_file "$dst" "$(cat "$src/settings.json")"
+  fi
+}
 
 _dev_git() {
   local kv key val label
@@ -121,12 +148,17 @@ module_dev() {
   _dev_fnm_shell
 
   # The repo "code" (OSS build) conflicts with visual-studio-code-bin: keep it if present.
+  local vs="$HOME/.config/Code/User/settings.json"
   if is_installed code; then
-    set_vscode_font "$HOME/.config/Code - OSS/User/settings.json"
+    vs="$HOME/.config/Code - OSS/User/settings.json"
   else
     aur_install visual-studio-code-bin
-    set_vscode_font "$HOME/.config/Code/User/settings.json"
   fi
+  # The copied settings.json already sets the font; patch only a pre-existing one.
+  local had=0
+  [[ -e "$vs" ]] && had=1
+  _dev_vscode "$vs"
+  ((had)) && set_vscode_font "$vs"
   _dev_git
   return 0
 }

@@ -1,0 +1,119 @@
+{
+    // ── Ventana / workbench ─────────────────────────────────────────
+    "workbench.startupEditor": "none",
+    "window.restoreWindows": "none",
+    "workbench.colorTheme": "One Dark Pro Flat",
+    "workbench.iconTheme": "symbols",
+    "workbench.productIconTheme": "fluent-icons",
+    "workbench.activityBar.location": "top",
+    "workbench.layoutControl.enabled": false,
+    "workbench.statusBar.visible": true,
+    "workbench.tree.indent": 12,
+    "workbench.tree.renderIndentGuides": "none",
+    "breadcrumbs.enabled": false,
+    "update.showReleaseNotes": false,
+
+    // ── Editor: apariencia ──────────────────────────────────────────
+    "editor.fontFamily": "Agave Nerd Font Mono",
+    "editor.fontLigatures": true,
+    "editor.fontSize": 15,
+    "editor.lineHeight": 25,
+    "editor.padding.top": 10,
+    "editor.padding.bottom": 10,
+    "editor.cursorBlinking": "expand",
+    "editor.cursorSmoothCaretAnimation": "on",
+    "editor.smoothScrolling": true,
+    "editor.codeLens": false,
+    "editor.folding": false,
+    "editor.glyphMargin": false,
+    "editor.guides.indentation": false,
+    "editor.guides.bracketPairs": true,
+    "editor.inlayHints.enabled": "off",
+    "editor.overviewRulerBorder": false,
+    "editor.renderLineHighlight": "none",
+    "editor.scrollbar.horizontal": "hidden",
+
+    // ── Editor: comportamiento ──────────────────────────────────────
+    "editor.linkedEditing": true,
+    "html.autoClosingTags": true,
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+        "source.fixAll.eslint": "explicit"
+    },
+    // Autocompletado dentro de strings (clases de Tailwind)
+    "editor.quickSuggestions": {
+        "strings": "on"
+    },
+
+    // ── Archivos / explorador ───────────────────────────────────────
+    "files.autoSave": "onFocusChange",
+    "files.trimTrailingWhitespace": true,
+    "files.insertFinalNewline": true,
+    "files.trimFinalNewlines": true,
+    "files.associations": {
+        "*.css": "tailwindcss"
+    },
+    "explorer.autoReveal": false,
+    "explorer.compactFolders": false,
+    // Agrupa archivos derivados bajo su archivo principal
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.patterns": {
+        "package.json": "package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock, .npmrc",
+        "composer.json": "composer.lock",
+        ".env": ".env.*"
+    },
+    // Rendimiento y búsquedas limpias en proyectos Laravel
+    "search.exclude": {
+        "**/vendor": true,
+        "**/public/build": true,
+        "**/storage/framework": true
+    },
+    "files.watcherExclude": {
+        "**/vendor/**": true,
+        "**/storage/**": true,
+        "**/public/build/**": true
+    },
+
+    // ── Terminal ────────────────────────────────────────────────────
+    "terminal.integrated.fontFamily": "Agave Nerd Font Mono",
+    "terminal.integrated.fontSize": 14,
+
+    // ── Git ─────────────────────────────────────────────────────────
+    "git.autofetch": true,
+    "git.confirmSync": false,
+
+    // ── JS / TS ─────────────────────────────────────────────────────
+    "js/ts.updateImportsOnFileMove.enabled": "always",
+
+    // ── PHP / Laravel ───────────────────────────────────────────────
+    "php.suggest.basic": false,
+    "intelephense.format.enable": false,
+    "laravel-pint.enable": true,
+    "emmet.includeLanguages": {
+        "blade": "html"
+    },
+
+    // ── Formateadores por lenguaje ──────────────────────────────────
+    "[javascript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[vue]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[html]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[tailwindcss]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[scss]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    "[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+    // Markdown: conservar los dos espacios finales (salto de línea)
+    "[markdown]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "files.trimTrailingWhitespace": false
+    },
+    "[yaml]": { "editor.defaultFormatter": "redhat.vscode-yaml" },
+    "[php]": { "editor.defaultFormatter": "open-southeners.laravel-pint" },
+    // Blade: sin formateo automático (Prettier/Pint no lo formatean bien)
+    "[blade]": { "editor.formatOnSave": false },
+
+    // ── Extensiones ─────────────────────────────────────────────────
+    "cSpell.language": "en,es-ES",
+    "github.copilot.nextEditSuggestions.enabled": true
+}

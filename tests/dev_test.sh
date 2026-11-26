@@ -14,6 +14,8 @@ _dev_setup() {
   _has_yay() { return 0; }
   _git_get() { return 1; }
   _gh_logged_in() { return 1; }
+  _vscode_installed_exts() { :; }
+  CLAUDE_SETUP_DIR=/nonexistent
 }
 _dev_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
 
@@ -126,4 +128,36 @@ test_dev_git_identity_prompted() {
   assert_contains "$(cat "$ROOT/calls")" "git config --global user.name Ana"
   assert_not_contains "$(cat "$ROOT/calls")" "user.email"
   assert_contains "${NOTES[*]}" "git config --global user.email"
+}
+test_dev_vscode_src_prefers_claude_setup() {
+  _dev_setup; CLAUDE_SETUP_DIR=$(mktemp -d); mkdir -p "$CLAUDE_SETUP_DIR/config/vscode"
+  assert_eq "$CLAUDE_SETUP_DIR/config/vscode" "$(_vscode_src)"
+  CLAUDE_SETUP_DIR=/nonexistent; assert_contains "$(_vscode_src)" "files/vscode"
+}
+test_dev_vscode_extensions() {
+  _dev_setup; src=$(mktemp -d); CLAUDE_SETUP_DIR=$src; mkdir -p "$src/config/vscode"
+  printf 'a.one\r\n\n# c\nB.Two\n' > "$src/config/vscode/extensions.txt"; echo '{}' > "$src/config/vscode/settings.json"
+  _vscode_installed_exts() { echo b.two; }
+  _dev_run module_dev
+  assert_contains "$out" "DRY: code --install-extension a.one"
+  assert_not_contains "$out" $'a.one\r'
+  assert_not_contains "$out" "install-extension B.Two"; assert_not_contains "$out" "# c"
+}
+test_dev_vscode_settings_copied_only_when_absent() {
+  _dev_setup; DRY_RUN=0; src=$(mktemp -d)/config/vscode; mkdir -p "$src"; CLAUDE_SETUP_DIR=${src%/config/vscode}
+  : > "$src/extensions.txt"; echo '{"x":1}' > "$src/settings.json"
+  code() { :; }; dst="$HOME/c/settings.json"
+  _dev_vscode "$dst" > /dev/null 2>&1; assert_eq '{"x":1}' "$(cat "$dst")"
+  echo mine > "$dst"; _dev_vscode "$dst" > /dev/null 2>&1; assert_eq mine "$(cat "$dst")"
+  assert_contains "${NOTES[*]}" "settings.json"
+}
+test_dev_vscode_ext_failure_soft() {
+  _dev_setup; DRY_RUN=0; src=$(mktemp -d)/config/vscode; mkdir -p "$src"; CLAUDE_SETUP_DIR=${src%/config/vscode}
+  echo bad.ext > "$src/extensions.txt"; echo '{}' > "$src/settings.json"; FAILED_CMD=""
+  code() { return 1; }
+  _dev_vscode "$HOME/s.json" > /dev/null 2>&1 || fail "rc"
+  assert_eq "" "$FAILED_CMD"
+}
+test_vendored_vscode_files_present() {
+  [[ -s files/vscode/extensions.txt && -s files/vscode/settings.json ]] || fail missing
 }
