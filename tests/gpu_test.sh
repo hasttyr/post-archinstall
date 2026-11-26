@@ -153,3 +153,36 @@ test_kernel_param_present_no_warn() {
   out=$(add_kernel_param nvidia_drm.modeset=1 2>&1)
   assert_not_contains "$out" "WARN:"
 }
+
+test_kernel_param_unreadable_warns() {
+  [[ $EUID == 0 ]] && return 0
+  _gpu_setup; mkdir -p "$ROOT/etc/default"
+  printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$ROOT/etc/default/grub"
+  chmod 000 "$ROOT/etc/default/grub"
+  BOOTLOADER=grub DRY_RUN=0 SUDO=""
+  : > "$ROOT/calls"
+  grub-mkconfig() { echo called >> "$ROOT/calls"; }
+  out=$(add_kernel_param nvidia_drm.modeset=1 2>&1)
+  assert_contains "$out" "WARN: No se pudo editar $ROOT/etc/default/grub"
+  assert_eq 0 "$(wc -l < "$ROOT/calls")"
+  chmod 600 "$ROOT/etc/default/grub"
+  assert_eq 'GRUB_CMDLINE_LINUX_DEFAULT="quiet"' "$(cat "$ROOT/etc/default/grub")"
+}
+test_kernel_param_unknown_bootloader_warns() {
+  _gpu_setup; BOOTLOADER=limine
+  out=$(add_kernel_param nvidia_drm.modeset=1 2>&1)
+  assert_contains "$out" "WARN:"
+}
+test_kernel_param_empty_awk_no_write() {
+  _gpu_setup; mkdir -p "$ROOT/etc/default"
+  printf 'GRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$ROOT/etc/default/grub"
+  BOOTLOADER=grub DRY_RUN=0 SUDO=""
+  : > "$ROOT/calls"
+  grub-mkconfig() { echo called >> "$ROOT/calls"; }
+  _token_awk() { cat > /dev/null; }
+  out=$(add_kernel_param nvidia_drm.modeset=1 2>&1)
+  assert_contains "$out" "WARN:"
+  assert_eq 'GRUB_CMDLINE_LINUX_DEFAULT="quiet"' "$(cat "$ROOT/etc/default/grub")"
+  [[ ! -e "$ROOT/etc/default/grub.bak" ]] || fail "unexpected write"
+  assert_eq 0 "$(wc -l < "$ROOT/calls")"
+}
