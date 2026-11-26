@@ -151,3 +151,18 @@ test_desktop_firefox_policy_kept_notes() {
   _dg_setup; mkdir -p "$ROOT/etc/firefox/policies"; echo '{}' > "$ROOT/etc/firefox/policies/policies.json"
   _dg_run module_desktop; assert_contains "${NOTES[*]}" "RequestedLocales"
 }
+test_desktop_removes_unused_gnome_pkgs() {
+  _dg_setup; PACMAN_INSTALLED_CMD="printf 'malcontent\ngnome-software\nflatpak\n'"; _flatpak_apps() { :; }
+  _dg_run module_desktop
+  assert_contains "$out" "DRY: sudo pacman -Rns --noconfirm malcontent gnome-software flatpak"
+}
+test_desktop_keeps_flatpak_with_apps() {
+  _dg_setup; PACMAN_INSTALLED_CMD="printf 'malcontent\nflatpak\n'"; _flatpak_apps() { echo org.x.App; }
+  _dg_run module_desktop
+  assert_contains "$out" "DRY: sudo pacman -Rns --noconfirm malcontent"
+  assert_not_contains "$out" "malcontent flatpak"
+  assert_contains "${NOTES[*]}" "flatpak"
+}
+test_desktop_nothing_to_remove() {
+  _dg_setup; _flatpak_apps() { :; }; _dg_run module_desktop; assert_not_contains "$out" "pacman -R"
+}

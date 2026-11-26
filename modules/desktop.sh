@@ -37,12 +37,30 @@ _desktop_gnome() {
   run gsettings set org.gnome.desktop.interface document-font-name 'Roboto 12'
 }
 
+_flatpak_apps() { flatpak list --app --columns=application 2> /dev/null; }
+
+# _desktop_debloat: drop parental controls, GNOME Software and Flatpak (unused here).
+_desktop_debloat() {
+  local p rm=()
+  for p in malcontent gnome-software flatpak; do
+    is_installed "$p" || continue
+    if [[ $p == flatpak && -n "$(_flatpak_apps)" ]]; then
+      note "Se mantiene flatpak: tienes apps instaladas (flatpak list --app)"
+      continue
+    fi
+    rm+=("$p")
+  done
+  ((${#rm[@]})) || return 0
+  soft_run $SUDO pacman -Rns --noconfirm "${rm[@]}"
+}
+
 module_desktop() {
   log "Configurando escritorio..."
   pkg_install noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-agave-nerd ttf-roboto \
     gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav ffmpeg xdg-desktop-portal-gnome
   _desktop_browsers
   _desktop_gnome
+  _desktop_debloat
 
   if [[ "$BLUETOOTH" == 1 ]]; then
     pkg_install bluez bluez-utils
