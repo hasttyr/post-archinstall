@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# arch-postinstall entry point: args, preflight, whiptail menu, host conf, module runner.
+
+INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "$INSTALL_DIR/lib/common.sh"
+# shellcheck disable=SC1091
+source "$INSTALL_DIR/lib/detect.sh"
+
+ALL_MODULES=(base snapshots gpu laptop desktop shell gaming dev)
+MODULES_DIR="$INSTALL_DIR/modules"
+HOSTS_DIR="$INSTALL_DIR/hosts"
+CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES FLATPAK PRINTING GAMING_LAUNCHERS SCX)
+MENU=0
+ONLY=""
+
+usage() {
+  cat << 'USAGE'
+Uso: install.sh [opciones]
+  --menu         mostrar siempre el menú interactivo
+  --dry-run      mostrar lo que se haría sin cambiar nada
+  --only a,b     ejecutar solo esos módulos (sin menú)
+  -h, --help     mostrar esta ayuda
+Módulos: base snapshots gpu laptop desktop shell gaming dev
+USAGE
+}
+
+parse_args() {
+  while (($#)); do
+    case $1 in
+      --menu) MENU=1 ;;
+      --dry-run) DRY_RUN=1 ;;
+      --only)
+        [[ -n ${2:-} ]] || die "--only requiere una lista de módulos"
+        ONLY=${2//,/ }
+        shift
+        ;;
+      -h | --help) usage; exit 0 ;;
+      *) usage >&2; die "Opción desconocida: $1" ;;
+    esac
+    shift
+  done
+}
+
+preflight() {
+  [[ ${PREFLIGHT_UID:-$EUID} -ne 0 ]] || die "No ejecutes este script como root (yay lo rechaza); usa un usuario normal con sudo"
+  [[ -f /etc/arch-release ]] || die "Este script solo funciona en Arch Linux"
+  [[ ${SKIP_SUDO_CHECK:-0} == 1 ]] || sudo -v || die "Se necesita sudo"
+  command -v whiptail > /dev/null || pkg_install libnewt
+}
+
+defaults_from_detection() {
+  CPU=$(detect_cpu) GPU=$(detect_gpu) LAPTOP=$(detect_laptop) FS=$(detect_fs)
+  BOOTLOADER=$(detect_bootloader) ENCRYPTED=$(detect_encrypted)
+  KERNELS=$(detect_kernels) BLUETOOTH=$(detect_bluetooth)
+  FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=1
+  local m list=()
+  for m in "${ALL_MODULES[@]}"; do
+    [[ $m == snapshots && $FS != btrfs ]] && continue
+    [[ $m == laptop && $LAPTOP == 0 ]] && continue
+    if [[ $m == gpu && $GPU == unknown ]]; then
+      warn "No se pudo detectar la GPU; se omite el módulo gpu"
+      continue
+    fi
+    list+=("$m")
+  done
+  MODULES="${list[*]}"
+}
+
+save_conf() {
+  local k
+  mkdir -p "$(dirname "$1")"
+  for k in "${CONF_KEYS[@]}"; do printf '%s="%s"\n' "$k" "${!k-}"; done > "$1"
+}
+
+# whiptail checklist; prints the selected tags separated by spaces.
+_checklist() {
+  local title=$1 text=$2 sel=" $3 "; shift 3
+  local items=() tag desc
+  while (($#)); do
+    tag=$1 desc=$2; shift 2
+    items+=("$tag" "$desc" "$([[ $sel == *" $tag "* ]] && echo ON || echo OFF)")
+  done
+  whiptail --title "$title" --separate-output --checklist "$text" 20 70 10 "${items[@]}" 3>&1 1>&2 2>&3 | paste -sd' '
+}
+
+show_menu() {
+  local sel opt
+  sel=$(_checklist "Módulos" "Qué instalar:" "$MODULES" \
+    base "Base del sistema" snapshots "Snapshots btrfs" gpu "Drivers GPU" laptop "Portátil" \
+    desktop "Escritorio" shell "Shell" gaming "Gaming" dev "Desarrollo") || die "Cancelado"
+  MODULES=$sel
+  local cur=""
+  ((FLATPAK)) && cur+=" flatpak"
+  ((PRINTING)) && cur+=" printing"
+  [[ " $GAMING_LAUNCHERS " == *" lutris "* ]] && cur+=" lutris"
+  [[ " $GAMING_LAUNCHERS " == *" heroic "* ]] && cur+=" heroic"
+  ((SCX)) && cur+=" scx"
+  opt=$(_checklist "Opcionales" "Extras:" "$cur" \
+    flatpak "Flatpak" printing "Impresión" lutris "Lutris" heroic "Heroic" \
+    scx "Planificador scx_lavd") || die "Cancelado"
+  FLATPAK=0 PRINTING=0 SCX=0 GAMING_LAUNCHERS=""
+  local o
+  for o in $opt; do
+    case $o in
+      flatpak) FLATPAK=1 ;;
+      printing) PRINTING=1 ;;
+      scx) SCX=1 ;;
+      lutris | heroic) GAMING_LAUNCHERS="${GAMING_LAUNCHERS:+$GAMING_LAUNCHERS }$o" ;;
+    esac
+  done
+  whiptail --title "Confirmar" --yesno "CPU: $CPU
+GPU: $GPU
+Portátil: $LAPTOP
+Sistema de archivos: $FS
+Bootloader: $BOOTLOADER
+Cifrado: $ENCRYPTED
+Kernels: $KERNELS
+
+Módulos: $MODULES
+
+¿Continuar?" 20 70 || die "Cancelado"
+}
+
+# run_modules <list>: run the listed modules in ALL_MODULES order.
+run_modules() {
+  local m want=" $1 "
+  for m in "${ALL_MODULES[@]}"; do
+    [[ $want == *" $m "* ]] || continue
+    [[ -f "$MODULES_DIR/$m.sh" ]] || die "Falló el módulo $m (no existe $MODULES_DIR/$m.sh)"
+    # shellcheck disable=SC1090
+    source "$MODULES_DIR/$m.sh"
+    log "== Módulo $m =="
+    "module_$m" || die "Falló el módulo $m"
+  done
+}
+
+main() {
+  set -uo pipefail
+  parse_args "$@"
+  local logdir="$HOME/.local/state/arch-postinstall"
+  mkdir -p "$logdir"
+  LOG_FILE="$logdir/$(date +%Y-%m-%d_%H-%M-%S).log"
+  preflight
+
+  local conf="$HOSTS_DIR/$(hostname).conf" interactive=0
+  if [[ -f $conf ]]; then
+    # shellcheck disable=SC1090
+    source "$conf"
+  else
+    defaults_from_detection
+    [[ -z $ONLY ]] && interactive=1
+  fi
+  [[ $MENU == 1 && -z $ONLY ]] && interactive=1
+  if ((interactive)); then
+    show_menu
+    save_conf "$conf"
+    log "Configuración guardada en $conf"
+  fi
+  [[ -n $ONLY ]] && MODULES=$ONLY
+
+  run_modules "$MODULES"
+  print_notes
+  log "Registro: $LOG_FILE"
+}
+
+[[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Tests for install.sh (sourced; main only runs when executed).
+
+test_defaults_desktop_no_laptop_module() {
+  source install.sh; detect_laptop() { echo 0; }; detect_fs() { echo ext4; }
+  detect_gpu() { echo amd; }
+  defaults_from_detection
+  assert_not_contains " $MODULES " " laptop "
+  assert_not_contains " $MODULES " " snapshots "
+  assert_contains " $MODULES " " gpu "
+  assert_eq "0" "$FLATPAK"
+  assert_eq "0" "$PRINTING"
+  assert_eq "" "$GAMING_LAUNCHERS"
+  assert_eq "1" "$SCX"
+}
+test_defaults_laptop_btrfs_keeps_all() {
+  source install.sh; detect_laptop() { echo 1; }; detect_fs() { echo btrfs; }
+  detect_gpu() { echo hybrid-amd-nvidia; }
+  defaults_from_detection
+  assert_eq "base snapshots gpu laptop desktop shell gaming dev" "$MODULES"
+}
+test_defaults_unknown_gpu_drops_gpu_module() {
+  source install.sh; detect_laptop() { echo 0; }; detect_fs() { echo btrfs; }
+  detect_gpu() { echo unknown; }
+  out=$(defaults_from_detection 2>&1)
+  assert_contains "$out" "GPU"
+  defaults_from_detection 2> /dev/null
+  assert_not_contains " $MODULES " " gpu "
+}
+test_save_conf_roundtrip() {
+  source install.sh; GPU=amd MODULES="base dev" FLATPAK=0; f=$(mktemp); save_conf "$f"
+  unset GPU MODULES; source "$f"; assert_eq "amd" "$GPU"; assert_eq "base dev" "$MODULES"
+  assert_contains "$(cat "$f")" 'GPU="amd"'
+  rm -f "$f"
+}
+test_parse_args() {
+  source install.sh; parse_args --dry-run --menu --only base,dev
+  assert_eq "1" "$DRY_RUN"; assert_eq "1" "$MENU"; assert_eq "base dev" "$ONLY"
+}
+test_parse_args_rejects_unknown() {
+  source install.sh; out=$(parse_args --bogus 2>&1); assert_contains "$out" "--bogus"
+}
+test_help() {
+  out=$(bash install.sh -h 2>&1); assert_contains "$out" "--dry-run"; assert_contains "$out" "--only"
+}
+test_refuses_root() {
+  out=$(PREFLIGHT_UID=0 bash install.sh --dry-run 2>&1); assert_contains "$out" "root"
+}
+test_run_modules_order_and_filter() {
+  source install.sh; MODULES_DIR=$(mktemp -d)
+  for m in base dev gpu; do echo "module_$m() { echo ran-$m; }" > "$MODULES_DIR/$m.sh"; done
+  out=$(run_modules "dev base" 2> /dev/null)
+  assert_eq $'ran-base\nran-dev' "$out"
+  rm -rf "$MODULES_DIR"
+}
+test_run_modules_missing_dies() {
+  source install.sh; MODULES_DIR=$(mktemp -d)
+  out=$(run_modules "base" 2>&1) && fail "expected failure"
+  assert_contains "$out" "Falló el módulo base"
+  rm -rf "$MODULES_DIR"
+}
