@@ -72,11 +72,14 @@ cryptsetup open /dev/<particion-luks> root     # solo si el disco está cifrado
 mount -o subvolid=5 /dev/mapper/root /mnt      # sin cifrado: el dispositivo btrfs directamente
 mv /mnt/@ /mnt/@.broken
 btrfs subvolume snapshot /mnt/@.broken/.snapshots/<N>/snapshot /mnt/@
+# Nested subvolumes are not part of a snapshot: move them into the new @.
+rmdir /mnt/@/.snapshots && mv /mnt/@.broken/.snapshots /mnt/@/
+rmdir /mnt/@/var/lib/docker && mv /mnt/@.broken/var/lib/docker /mnt/@/var/lib/   # solo con el módulo dev
 umount /mnt
 reboot
 ```
 
-`<N>` es el número del snapshot (`ls /mnt/@.broken/.snapshots`). Para el snapshot manual previo, usa `/mnt/@.broken/.snapshots-manual-antes`. Cuando todo funcione, borra `@.broken` con `btrfs subvolume delete`.
+`<N>` es el número del snapshot (`ls /mnt/@.broken/.snapshots`). Para el snapshot manual previo, usa `/mnt/@.broken/.snapshots-manual-antes`. Si `/.snapshots` se monta desde un subvolumen propio en `/etc/fstab` (p. ej. `@.snapshots`), el snapshot está en `/mnt/@.snapshots/<N>/snapshot` y la línea `.snapshots` del `mv` sobra. Cuando todo funcione, borra `@.broken` con `btrfs subvolume delete`.
 
 ## Tests
 
