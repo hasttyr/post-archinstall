@@ -73,30 +73,48 @@ _store() {
   printf '%s\n' "$content" | _priv "$s" tee "$path" > /dev/null
 }
 
-_current() { _priv "$2" cat "$1" 2> /dev/null; }
+# _current <path> <sudo|"">: print the file (nothing if absent); fail if unreadable.
+_current() {
+  local out
+  _priv "$2" test -e "$1" || return 0
+  out=$(_priv "$2" cat "$1") || { warn "cannot read $1"; return 1; }
+  printf '%s' "$out"
+}
 
 ensure_line() {
   local file=$1 line=$2 s=${3:-} cur
-  cur=$(_current "$file" "$s")
+  cur=$(_current "$file" "$s") || return 1
   grep -qxF -- "$line" <<< "$cur" && return 0
   if [[ -n "$cur" ]]; then _store "$file" "$cur"$'\n'"$line" "$s"; else _store "$file" "$line" "$s"; fi
 }
 
 write_file() {
   local path=$1 content=$2 s=${3:-}
-  [[ -e "$path" || "$s" == sudo ]] && [[ "$(_current "$path" "$s")" == "$content" ]] && return 0
+  local cur
+  cur=$(_current "$path" "$s") || return 1
+  [[ -e "$path" || "$s" == sudo ]] && [[ "$cur" == "$content" ]] && return 0
   _store "$path" "$content" "$s"
 }
 
-# write_block <file> <content> [name]: replace or append a managed block.
+# write_block <file> <content> [name]: replace the managed block in place, or
+# append it when absent. Refuses (non-zero) on an unterminated start marker.
 write_block() {
-  local file=$1 content=$2 name=${3:-} tag=arch-postinstall cur rest new
+  local file=$1 content=$2 name=${3:-} tag=arch-postinstall cur new rc
   [[ -n "$name" ]] && tag="arch-postinstall:$name"
   local start="# >>> $tag >>>" end="# <<< $tag <<<"
-  cur=$(_current "$file" "")
-  rest=$(awk -v s="$start" -v e="$end" '$0==s{skip=1;next} $0==e{skip=0;next} !skip' <<< "$cur")
-  new="$start"$'\n'"$content"$'\n'"$end"
-  [[ -n "$rest" ]] && new="$rest"$'\n'"$new"
+  cur=$(_current "$file" "") || return 1
+  local block="$start"$'\n'"$content"$'\n'"$end"
+  new=$(BLK="$block" awk -v s="$start" -v e="$end" '
+    $0==s && !done {print ENVIRON["BLK"]; skip=1; done=1; next}
+    skip && $0==e {skip=0; next}
+    !skip
+    END {exit skip ? 2 : (done ? 0 : 3)}' <<< "$cur") && rc=0 || rc=$?
+  case $rc in
+    0) ;;
+    2) warn "unterminated block marker in $file; not modifying"; return 1 ;;
+    3) new="$block"; [[ -n "$cur" ]] && new="$cur"$'\n'"$block" ;;
+    *) return "$rc" ;;
+  esac
   [[ "$new" == "$cur" ]] && return 0
   _store "$file" "$new" ""
 }

@@ -80,3 +80,23 @@ test_write_file_dry_run_untouched() {
   assert_eq "DRY: write $d/c" "$(write_file "$d/c" "x")"
   [[ ! -e "$d/c" ]] || fail "dry run wrote file"
 }
+test_write_block_replaces_in_place() {
+  f=$(mktemp); printf 'top\n' > "$f"
+  write_block "$f" "one"; printf 'after\n' >> "$f"
+  write_block "$f" "two"
+  assert_eq $'top\n# >>> arch-postinstall >>>\ntwo\n# <<< arch-postinstall <<<\nafter' "$(cat "$f")"
+}
+test_write_block_unterminated_marker_refuses() {
+  f=$(mktemp); printf 'a\n# >>> arch-postinstall >>>\nb\nc\n' > "$f"; before=$(cat "$f")
+  write_block "$f" "x" 2>/dev/null && fail "returned 0"
+  assert_eq "$before" "$(cat "$f")"
+  [[ ! -e "$f.bak" ]] || fail "bak created"
+}
+test_unreadable_file_untouched() {
+  [[ $EUID -ne 0 ]] || return 0
+  f=$(mktemp); printf 'secret\n' > "$f"; chmod 000 "$f"
+  ensure_line "$f" "a=1" 2>/dev/null && fail "ensure_line returned 0"
+  write_block "$f" "x" 2>/dev/null && fail "write_block returned 0"
+  write_file "$f" "x" 2>/dev/null && fail "write_file returned 0"
+  chmod 600 "$f"; assert_eq "secret" "$(cat "$f")"
+}
