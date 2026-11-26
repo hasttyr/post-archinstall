@@ -110,3 +110,8 @@ test_menu_accent_radiolist() {
   assert_contains "$(cat "$W")" "slate slate OFF"
   assert_contains "$(cat "$W.c")" "Acento: green"
 }
+test_help_lists_theme() { out=$(bash install.sh -h 2>&1); assert_contains "$out" "desktop theme shell"; }
+test_accent_normalized_once() {
+  source install.sh; ACCENT=teal; out=$(normalize_accent 2>&1; echo "A=$ACCENT")
+  assert_contains "$out" "A=blue"; assert_eq 1 "$(grep -c 'no válido' <<< "$out")"
+}

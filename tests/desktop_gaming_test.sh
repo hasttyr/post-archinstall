@@ -151,3 +151,7 @@ test_desktop_browsers_lang_unset() {
   _dg_setup; unset LANG; set -u; _dg_run module_desktop; set +u
   assert_contains "$out" "firefox-i18n-es-mx"
 }
+test_desktop_firefox_policy_kept_notes() {
+  _dg_setup; mkdir -p "$ROOT/etc/firefox/policies"; echo '{}' > "$ROOT/etc/firefox/policies/policies.json"
+  _dg_run module_desktop; assert_contains "${NOTES[*]}" "RequestedLocales"
+}

@@ -21,7 +21,7 @@ Uso: install.sh [opciones]
   --dry-run      mostrar lo que se haría sin cambiar nada
   --only a,b     ejecutar solo esos módulos (sin menú)
   -h, --help     mostrar esta ayuda
-Módulos: base snapshots gpu laptop desktop shell gaming dev
+Módulos: base snapshots gpu laptop desktop theme shell gaming dev
 USAGE
 }
 
@@ -138,6 +138,9 @@ Módulos: $MODULES
 ¿Continuar?" 20 70 || die "Cancelado"
 }
 
+# normalize_accent: validate ACCENT once so modules never repeat the warning.
+normalize_accent() { ACCENT=$(accent_value); }
+
 # run_modules <list>: run the listed modules in ALL_MODULES order.
 # Dies at the first module that returns non-zero or records a failed step (FAILED_CMD).
 run_modules() {
@@ -182,6 +185,7 @@ main() {
     [[ "$DRY_RUN" == 1 ]] || log "Configuración guardada en $conf"
   fi
   [[ -n $ONLY ]] && MODULES=$ONLY
+  normalize_accent
 
   run_modules "$MODULES"
   print_notes

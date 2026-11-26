@@ -11,6 +11,7 @@ _is_subvolume() { [[ "$(stat -c %i "$1" 2> /dev/null)" == 256 ]]; }
 _git_get() { git config --global --get "$1" 2> /dev/null; }
 _git_ask() { whiptail --title "Git" --inputbox "$1" 10 60 3>&1 1>&2 2>&3; }
 _vscode_installed_exts() { code --list-extensions 2> /dev/null | tr '[:upper:]' '[:lower:]'; }
+_has_code() { command -v code > /dev/null 2>&1; }
 _gh_logged_in() { gh auth status > /dev/null 2>&1; }
 
 # Non-personal git defaults; set only when the key is unset.
@@ -30,7 +31,7 @@ _GIT_DEFAULTS=(
 # _vscode_src: claude-setup's VS Code config when present, else the copy vendored in files/vscode.
 _vscode_src() {
   local d="${CLAUDE_SETUP_DIR:-$HOME/Proyectos/claude-setup}/config/vscode"
-  [[ -d "$d" ]] && echo "$d" || echo "$_DEV_FILES_DIR/vscode"
+  [[ -f "$d/extensions.txt" && -f "$d/settings.json" ]] && echo "$d" || echo "$_DEV_FILES_DIR/vscode"
 }
 
 # _dev_vscode <settings.json>: install listed extensions; copy settings only when absent.
@@ -54,6 +55,10 @@ _dev_vscode() {
 
 # _dev_vscode_all <settings.json>: extensions + settings, then the font unless already set.
 _dev_vscode_all() {
+  if [[ "$DRY_RUN" != 1 ]] && ! _has_code; then
+    warn "No se encontró el comando code; se omiten las extensiones y ajustes de VS Code"
+    return 0
+  fi
   _dev_vscode "$1"
   [[ -f "$1" ]] && grep -q '"editor.fontFamily"' "$1" && return 0
   set_vscode_font "$1"
@@ -74,6 +79,8 @@ _dev_git() {
       continue
     fi
     val=$(_git_ask "$label") || val=""
+    val=${val#"${val%%[![:space:]]*}"}; val=${val%"${val##*[![:space:]]}"}
+    [[ $key == user.email && "$val" != ?*@?*.?* ]] && val=""
     if [[ -n "$val" ]]; then
       run git config --global "$key" "$val"
     else

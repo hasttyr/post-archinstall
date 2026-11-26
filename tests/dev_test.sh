@@ -131,6 +131,7 @@ test_dev_git_identity_prompted() {
 }
 test_dev_vscode_src_prefers_claude_setup() {
   _dev_setup; CLAUDE_SETUP_DIR=$(mktemp -d); mkdir -p "$CLAUDE_SETUP_DIR/config/vscode"
+  touch "$CLAUDE_SETUP_DIR/config/vscode/"{extensions.txt,settings.json}
   assert_eq "$CLAUDE_SETUP_DIR/config/vscode" "$(_vscode_src)"
   CLAUDE_SETUP_DIR=/nonexistent; assert_contains "$(_vscode_src)" "files/vscode"
 }
@@ -169,4 +170,26 @@ test_dev_vscode_rerun_quiet() {
   code() { :; }; _dev_run_vscode() { _dev_vscode_all "$vs"; }; _dev_run _dev_run_vscode
   assert_not_contains "$out" "No se pudo editar"
   assert_not_contains "${NOTES[*]}" "compáralo"
+}
+test_dev_vscode_src_needs_both_files() {
+  _dev_setup; CLAUDE_SETUP_DIR=$(mktemp -d); mkdir -p "$CLAUDE_SETUP_DIR/config/vscode"
+  touch "$CLAUDE_SETUP_DIR/config/vscode/extensions.txt"
+  assert_contains "$(_vscode_src)" "files/vscode"
+  touch "$CLAUDE_SETUP_DIR/config/vscode/settings.json"
+  assert_eq "$CLAUDE_SETUP_DIR/config/vscode" "$(_vscode_src)"
+}
+test_dev_vscode_skipped_without_code() {
+  _dev_setup; DRY_RUN=0; _has_code() { return 1; }; code() { echo CALLED; }
+  out=$(_dev_vscode_all "$HOME/s.json" 2>&1)
+  assert_not_contains "$out" "CALLED"; assert_eq 1 "$(grep -c WARN <<< "$out")"
+}
+test_dev_git_identity_trimmed_and_validated() {
+  _dev_setup; DRY_RUN=0; : > "$ROOT/calls"
+  git() { echo "git $*" >> "$ROOT/calls"; }
+  _git_ask() { [[ "$1" == Nombre* ]] && echo "  Ana Pérez  " || echo "no-es-email"; }
+  _dev_git > /dev/null 2>&1
+  assert_contains "$(cat "$ROOT/calls")" "user.name Ana Pérez"
+  assert_not_contains "$(cat "$ROOT/calls")" "user.name  "
+  assert_not_contains "$(cat "$ROOT/calls")" "user.email"
+  assert_contains "${NOTES[*]}" "user.email"
 }

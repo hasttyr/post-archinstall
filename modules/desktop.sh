@@ -16,6 +16,8 @@ _desktop_browsers() {
   if ! _priv sudo test -e "$pol"; then
     run $SUDO mkdir -p "$(dirname "$pol")"
     write_file "$pol" "{\"policies\":{\"RequestedLocales\":[\"es-${region^^}\"]}}" sudo
+  else
+    note "Ya existe $pol: añade \"RequestedLocales\": [\"es-${region^^}\"] para fijar Firefox en español"
   fi
   aur_install google-chrome
   [[ "${BRAVE:-0}" == 1 ]] && aur_install brave-bin
