@@ -1,0 +1,63 @@
+# arch-postinstall
+
+Script de post-instalación para Arch Linux, orientado a gaming y desarrollo. Está escrito en bash puro (sin dependencias extra; usa `whiptail` para el menú, que se instala si falta).
+
+El script describe el estado objetivo de un Arch óptimo, no lo que hay instalado. En una máquina ya configurada solo aplica lo que falta: la re-ejecución es idempotente.
+
+## Qué hace
+
+- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo y yay.
+- **snapshots**: snapper + snap-pac sobre btrfs (solo si `/` es btrfs).
+- **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos).
+- **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
+- **desktop**: fuentes, códecs, portales y, opcionalmente, Bluetooth, impresión y Flatpak.
+- **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`.
+- **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.
+- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI y VS Code.
+
+## Requisitos
+
+- Arch Linux ya instalado.
+- Un usuario normal con `sudo`. No ejecutes el script como root.
+- Conexión a internet.
+
+## Uso
+
+```sh
+./install.sh              # menú si no hay hosts/<hostname>.conf; si existe, lo reutiliza
+./install.sh --menu       # muestra siempre el menú
+./install.sh --dry-run    # muestra lo que haría, sin cambiar nada
+./install.sh --only a,b   # ejecuta solo esos módulos, sin menú
+./install.sh -h           # ayuda
+```
+
+Módulos válidos para `--only`: `base snapshots gpu laptop desktop shell gaming dev`.
+
+`--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada.
+
+## Configuración por host
+
+La primera ejecución detecta el hardware (CPU, GPU, portátil, sistema de archivos, bootloader, cifrado, kernels) y muestra el menú. Al confirmar, guarda las respuestas en `hosts/<hostname>.conf`.
+
+- Ese fichero puede editarse a mano.
+- Las ejecuciones siguientes lo reutilizan sin preguntar. Usa `--menu` para cambiarlo.
+
+## Registro
+
+Cada ejecución escribe un log en `~/.local/state/arch-postinstall/`, con el nombre `AAAA-MM-DD_HH-MM-SS.log`. Al final, el script imprime un resumen de notas y la ruta del log.
+
+## Avisos importantes
+
+- **Rollback con systemd-boot**: no hay arranque desde snapshots. El rollback es manual: arranca un live USB y ejecuta `snapper rollback`. Como red de seguridad se instala `linux-lts`; elígelo en el menú de systemd-boot si el kernel nuevo o el driver NVIDIA fallan.
+- **Anticheat de kernel**: los juegos con anticheat de kernel (Valorant, etc.) no funcionan en Linux.
+- **Grupo `docker`**: pertenecer al grupo `docker` equivale a root. Además, Docker publica puertos saltándose ufw.
+- **oh-my-zsh**: si `~/.zshrc` carga oh-my-zsh, el script avisa y te sugiere quitarlo. No lo toca: solo edita su propio bloque marcado (`# >>> arch-postinstall... >>>`).
+- **Idempotencia**: volver a ejecutar el script no reinstala paquetes ni modifica ficheros ya correctos.
+
+## Tests
+
+```sh
+bash tests/run.sh
+```
+
+Imprime `PASS` o `FAIL` por cada test y sale con código distinto de cero si alguno falla. Para una comprobación de sintaxis rápida: `for f in install.sh lib/*.sh modules/*.sh; do bash -n "$f"; done`.
