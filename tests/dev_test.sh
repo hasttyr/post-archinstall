@@ -1,0 +1,86 @@
+# shellcheck disable=SC1091
+source lib/detect.sh
+source modules/dev.sh
+
+_dev_setup() {
+  DRY_RUN=1; PACMAN_INSTALLED_CMD="printf ''"; SUDO=sudo
+  ROOT=$(mktemp -d); HOME=$(mktemp -d); NOTES=()
+  FS=btrfs
+  systemctl() { return 1; }
+  sudo() { "$@"; }
+  id() { echo "users wheel"; }
+  _fnm_has_lts() { return 1; }
+}
+_dev_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
+
+test_vscode_font_new_file() {
+  d=$(mktemp -d); DRY_RUN=0; set_vscode_font "$d/s.json" 2> /dev/null
+  assert_eq "'Agave Nerd Font'" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
+  assert_eq "'Agave Nerd Font'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
+}
+test_vscode_font_creates_dir() {
+  d=$(mktemp -d); DRY_RUN=0; set_vscode_font "$d/a/b/s.json" 2> /dev/null
+  [[ -f "$d/a/b/s.json" ]] || fail "not created"
+}
+test_vscode_font_keeps_user_value() {
+  d=$(mktemp -d); echo '{"editor.fontFamily":"Fira"}' > "$d/s.json"; DRY_RUN=0
+  set_vscode_font "$d/s.json" 2> /dev/null
+  assert_eq "Fira" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
+  assert_eq "'Agave Nerd Font'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
+  [[ -f "$d/s.json.bak" ]] || fail "no .bak"
+}
+test_vscode_font_jsonc_untouched() {
+  d=$(mktemp -d); printf '{\n // c\n "a":1\n}\n' > "$d/s.json"; before=$(cat "$d/s.json"); DRY_RUN=0
+  set_vscode_font "$d/s.json" 2> /dev/null
+  assert_eq "$before" "$(cat "$d/s.json")"
+}
+test_vscode_font_dry_run() {
+  d=$(mktemp -d); DRY_RUN=1; out=$(set_vscode_font "$d/n/s.json" 2> /dev/null)
+  assert_eq "DRY: write $d/n/s.json" "$out"
+  [[ ! -e "$d/n" ]] || fail "touched fs"
+}
+test_dev_docker_subvolume_missing() {
+  _dev_setup; _dev_run module_dev
+  assert_contains "$out" "btrfs subvolume create $ROOT/var/lib/docker"
+}
+test_dev_docker_subvolume_existing() {
+  _dev_setup; mkdir -p "$ROOT/var/lib/docker"; _dev_run module_dev
+  assert_not_contains "$out" "subvolume"
+  assert_contains "${NOTES[*]}" "snapshots"
+}
+test_dev_docker_subvolume_not_btrfs() {
+  _dev_setup; FS=ext4; _dev_run module_dev
+  assert_not_contains "$out" "subvolume"
+}
+test_dev_packages_and_config() {
+  _dev_setup; _dev_run module_dev
+  assert_contains "$out" "docker docker-compose docker-buildx git github-cli ripgrep jq fd fzf bat eza fnm uv"
+  assert_contains "$out" "DRY: write $ROOT/etc/docker/daemon.json"
+  assert_contains "$out" "DRY: write $ROOT/etc/sysctl.d/80-dev.conf"
+  assert_contains "$out" "systemctl enable --now docker.socket"
+  assert_contains "$out" "usermod -aG docker"
+  assert_contains "$out" "yay -S --needed --noconfirm visual-studio-code-bin"
+  assert_contains "$out" "DRY: write $HOME/.zshrc"
+  assert_contains "${NOTES[*]}" "grupo docker equivale a root"
+}
+test_dev_daemon_json_kept() {
+  _dev_setup; mkdir -p "$ROOT/etc/docker"; echo '{}' > "$ROOT/etc/docker/daemon.json"; _dev_run module_dev
+  assert_not_contains "$out" "daemon.json"
+}
+test_dev_fnm() {
+  _dev_setup; _dev_run module_dev
+  assert_contains "$out" "DRY: fnm install --lts"
+  assert_contains "$out" "DRY: fnm default lts-latest"
+  _fnm_has_lts() { return 0; }; _dev_run module_dev
+  assert_not_contains "$out" "fnm install"
+}
+test_dev_zshrc_block() {
+  _dev_setup; DRY_RUN=0; _fnm_has_lts() { return 0; }
+  _dev_fnm_shell
+  grep -qxF '# >>> arch-postinstall:dev >>>' "$HOME/.zshrc" || fail "no marker"
+  grep -qF 'fnm env --use-on-cd --shell zsh' "$HOME/.zshrc" || fail "no fnm line"
+}
+test_dev_no_php() {
+  _dev_setup; _dev_run module_dev
+  assert_not_contains "$out" " php"; assert_not_contains "$out" "composer"
+}
