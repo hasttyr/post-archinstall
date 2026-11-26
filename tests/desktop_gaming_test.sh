@@ -55,6 +55,18 @@ test_desktop_firefox_policy_kept() {
   _dg_setup; mkdir -p "$ROOT/etc/firefox/policies"; echo '{}' > "$ROOT/etc/firefox/policies/policies.json"
   _dg_run module_desktop; assert_not_contains "$out" "policies.json"
 }
+test_desktop_gnome_settings() {
+  _dg_setup; ACCENT=purple; _dg_run module_desktop
+  assert_contains "$out" "ttf-roboto"
+  assert_contains "$out" "DRY: gsettings set org.gnome.desktop.peripherals.touchpad tap-to-click true"
+  assert_contains "$out" "DRY: gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled true"
+  assert_contains "$out" "DRY: gsettings set org.gnome.settings-daemon.plugins.color night-light-schedule-automatic true"
+  assert_contains "$out" "DRY: gsettings set org.gnome.desktop.wm.preferences button-layout close,minimize,maximize:appmenu"
+  assert_contains "$out" "DRY: gsettings set org.gnome.desktop.interface color-scheme prefer-dark"
+  assert_contains "$out" "DRY: gsettings set org.gnome.desktop.interface accent-color purple"
+  assert_contains "$out" "DRY: gsettings set org.gnome.desktop.interface font-name Roboto 11"
+  assert_contains "$out" "DRY: gsettings set org.gnome.desktop.interface document-font-name Roboto 12"
+}
 test_gaming_packages_and_aur() {
   _dg_setup; _dg_run module_gaming
   assert_contains "$out" "lib32-mangohud"; assert_contains "$out" "gamescope"

@@ -22,11 +22,25 @@ _desktop_browsers() {
   return 0
 }
 
+_desktop_gnome() {
+  local accent
+  accent=$(accent_value)
+  run gsettings set org.gnome.desktop.peripherals.touchpad tap-to-click true
+  run gsettings set org.gnome.settings-daemon.plugins.color night-light-enabled true
+  run gsettings set org.gnome.settings-daemon.plugins.color night-light-schedule-automatic true
+  run gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:appmenu'
+  run gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+  run gsettings set org.gnome.desktop.interface accent-color "$accent"
+  run gsettings set org.gnome.desktop.interface font-name 'Roboto 11'
+  run gsettings set org.gnome.desktop.interface document-font-name 'Roboto 12'
+}
+
 module_desktop() {
   log "Configurando escritorio..."
-  pkg_install noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-agave-nerd \
+  pkg_install noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-agave-nerd ttf-roboto \
     gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav ffmpeg xdg-desktop-portal-gnome
   _desktop_browsers
+  _desktop_gnome
 
   if [[ "$BLUETOOTH" == 1 ]]; then
     pkg_install bluez bluez-utils
