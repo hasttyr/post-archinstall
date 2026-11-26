@@ -10,7 +10,7 @@ source "$INSTALL_DIR/lib/detect.sh"
 ALL_MODULES=(base snapshots gpu laptop desktop theme shell gaming dev)
 MODULES_DIR="$INSTALL_DIR/modules"
 HOSTS_DIR="$INSTALL_DIR/hosts"
-CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES FLATPAK PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR)
+CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR)
 MENU=0
 ONLY=""
 
@@ -58,7 +58,7 @@ defaults_from_detection() {
   CPU=$(detect_cpu) GPU=$(detect_gpu) LAPTOP=$(detect_laptop) FS=$(detect_fs)
   BOOTLOADER=$(detect_bootloader) ENCRYPTED=$(detect_encrypted)
   KERNELS=$(detect_kernels) BLUETOOTH=$(detect_bluetooth)
-  FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0 ACCENT=blue CLAUDE_SETUP_DIR=""
+  PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0 ACCENT=blue CLAUDE_SETUP_DIR=""
   local m list=()
   for m in "${ALL_MODULES[@]}"; do
     [[ $m == snapshots && $FS != btrfs ]] && continue
@@ -100,20 +100,18 @@ show_menu() {
     desktop "Escritorio" theme "Tema MacTahoe" shell "Shell" gaming "Gaming" dev "Desarrollo") || die "Cancelado"
   MODULES=$sel
   local cur=""
-  ((FLATPAK)) && cur+=" flatpak"
   ((PRINTING)) && cur+=" printing"
   [[ " $GAMING_LAUNCHERS " == *" lutris "* ]] && cur+=" lutris"
   [[ " $GAMING_LAUNCHERS " == *" heroic "* ]] && cur+=" heroic"
   ((SCX)) && cur+=" scx"
   ((${BRAVE:-0})) && cur+=" brave"
   opt=$(_checklist "Opcionales" "Extras:" "$cur" \
-    flatpak "Flatpak" printing "Impresión" lutris "Lutris" heroic "Heroic" \
+    printing "Impresión" lutris "Lutris" heroic "Heroic" \
     scx "Planificador scx_lavd" brave "Navegador Brave") || die "Cancelado"
-  FLATPAK=0 PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS=""
+  PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS=""
   local o
   for o in $opt; do
     case $o in
-      flatpak) FLATPAK=1 ;;
       printing) PRINTING=1 ;;
       scx) SCX=1 ;;
       brave) BRAVE=1 ;;

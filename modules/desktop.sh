@@ -1,4 +1,4 @@
-# Desktop module: fonts, codecs, portals and optional bluetooth/printing/flatpak.
+# Desktop module: fonts, codecs, portals and optional bluetooth/printing.
 # Sourced by install.sh; entry point is module_desktop.
 
 # _firefox_lang: langpack suffix for $LANG; other Spanish variants fall back to es-mx.
@@ -52,10 +52,6 @@ module_desktop() {
     pkg_install cups system-config-printer avahi nss-mdns
     enable_service cups.socket
     enable_service avahi-daemon.service
-  fi
-  if [[ "$FLATPAK" == 1 ]]; then
-    pkg_install flatpak
-    run $SUDO flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
   fi
   return 0
 }

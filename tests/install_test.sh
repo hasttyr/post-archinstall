@@ -8,7 +8,6 @@ test_defaults_desktop_no_laptop_module() {
   assert_not_contains " $MODULES " " laptop "
   assert_not_contains " $MODULES " " snapshots "
   assert_contains " $MODULES " " gpu "
-  assert_eq "0" "$FLATPAK"
   assert_eq "0" "$PRINTING"
   assert_eq "" "$GAMING_LAUNCHERS"
   assert_eq "1" "$SCX"
@@ -29,7 +28,7 @@ test_defaults_unknown_gpu_drops_gpu_module() {
   assert_not_contains " $MODULES " " gpu "
 }
 test_save_conf_roundtrip() {
-  source install.sh; GPU=amd MODULES="base dev" FLATPAK=0; f=$(mktemp); save_conf "$f"
+  source install.sh; GPU=amd MODULES="base dev"; f=$(mktemp); save_conf "$f"
   unset GPU MODULES; source "$f"; assert_eq "amd" "$GPU"; assert_eq "base dev" "$MODULES"
   assert_contains "$(cat "$f")" 'GPU="amd"'
   rm -f "$f"
@@ -94,7 +93,7 @@ test_save_conf_has_accent() {
 }
 test_menu_accent_radiolist() {
   source install.sh; CPU=x GPU=x LAPTOP=0 FS=x BOOTLOADER=x ENCRYPTED=0 KERNELS=x
-  MODULES=base FLATPAK=0 PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS="" ACCENT=purple
+  MODULES=base PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS="" ACCENT=purple
   W=$(mktemp)
   whiptail() {
     case "$2" in

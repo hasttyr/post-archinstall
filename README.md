@@ -10,7 +10,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - **snapshots**: snapper + snap-pac sobre btrfs (solo si `/` es btrfs).
 - **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
-- **desktop**: fuentes (Roboto en la interfaz), códecs, portales, ajustes de GNOME (tocar para hacer clic, luz nocturna, botones a la izquierda, modo oscuro y acento), Firefox en español (según tu `LANG`; variantes sin paquete propio usan `es-mx`), Google Chrome y, opcionalmente, Brave, Bluetooth, impresión y Flatpak.
+- **desktop**: fuentes (Roboto en la interfaz), códecs, portales, ajustes de GNOME (tocar para hacer clic, luz nocturna, botones a la izquierda, modo oscuro y acento), Firefox en español (según tu `LANG`; variantes sin paquete propio usan `es-mx`), Google Chrome y, opcionalmente, Brave, Bluetooth e impresión.
 - **theme**: tema MacTahoe (GTK, iconos y cursor) con efecto cristal y el logo de Arch, más las extensiones User Themes, Dash to Dock y Blur my Shell. El color de acento se elige en el menú (`ACCENT`).
 - **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `Agave Nerd Font Mono 12` como fuente de la terminal.
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.

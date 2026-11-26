@@ -7,7 +7,7 @@ _dg_setup() {
   DRY_RUN=1; PACMAN_INSTALLED_CMD="printf ''"; SUDO=sudo
   ROOT=$(mktemp -d); NOTES=()
   CPU=amd GPU=amd LAPTOP=0 FS=btrfs BOOTLOADER=systemd-boot ENCRYPTED=0 KERNELS=linux-zen
-  BLUETOOTH=0 FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=0
+  BLUETOOTH=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=0
   systemctl() { return 1; }
   sudo() { "$@"; }
   _pkg_exists() { return 0; }
@@ -21,7 +21,7 @@ _dg_setup() {
 # Run the module with output (stdout+stderr) in $out and NOTES kept in this shell.
 _dg_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
 
-test_desktop_flatpak_off_by_default() { _dg_setup; _dg_run module_desktop; assert_not_contains "$out" "flatpak"; }
+test_desktop_no_flatpak() { _dg_setup; _dg_run module_desktop; assert_not_contains "$out" "flatpak"; }
 test_desktop_agave() { _dg_setup; _dg_run module_desktop; assert_contains "$out" "ttf-agave-nerd"; assert_contains "$out" "xdg-desktop-portal-gnome"; }
 test_desktop_bluetooth() {
   _dg_setup; BLUETOOTH=1; _dg_run module_desktop
@@ -32,10 +32,6 @@ test_desktop_printing() {
   _dg_setup; PRINTING=1; _dg_run module_desktop
   assert_contains "$out" "system-config-printer"; assert_contains "$out" "nss-mdns"
   assert_contains "$out" "enable --now cups.socket"; assert_contains "$out" "enable --now avahi-daemon.service"
-}
-test_desktop_flatpak() {
-  _dg_setup; FLATPAK=1; _dg_run module_desktop
-  assert_contains "$out" "DRY: sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
 }
 test_desktop_browsers() {
   _dg_setup; LANG=es_CO.UTF-8; _dg_run module_desktop
