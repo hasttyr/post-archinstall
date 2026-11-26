@@ -41,6 +41,27 @@ run() {
   return "$rc"
 }
 
+# soft_run <cmd...>: like run, but a failure only warns (FAILED_CMD kept as it was).
+soft_run() {
+  local saved=${FAILED_CMD-}
+  run "$@" && return 0
+  FAILED_CMD=$saved
+  return 0
+}
+
+ACCENTS="blue purple pink red orange yellow green slate"
+# accent_value: $ACCENT when it is a GNOME accent with a MacTahoe icon variant, else blue.
+accent_value() {
+  local a=${ACCENT:-blue}
+  if [[ " $ACCENTS " != *" $a "* ]]; then
+    warn "Color de acento no válido: $a; se usa blue"
+    a=blue
+  fi
+  echo "$a"
+}
+# accent_icon: MacTahoe icon variant for the accent (GNOME slate is MacTahoe grey).
+accent_icon() { local a; a=$(accent_value); [[ $a == slate ]] && a=grey; echo "$a"; }
+
 is_installed() {
   eval "$PACMAN_INSTALLED_CMD" | grep -qxF -- "$1"
 }

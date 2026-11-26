@@ -17,7 +17,8 @@ test_defaults_laptop_btrfs_keeps_all() {
   source install.sh; detect_laptop() { echo 1; }; detect_fs() { echo btrfs; }
   detect_gpu() { echo hybrid-amd-nvidia; }
   defaults_from_detection
-  assert_eq "base snapshots gpu laptop desktop shell gaming dev" "$MODULES"
+  assert_eq "base snapshots gpu laptop desktop theme shell gaming dev" "$MODULES"
+  assert_eq "blue" "$ACCENT"
 }
 test_defaults_unknown_gpu_drops_gpu_module() {
   source install.sh; detect_laptop() { echo 0; }; detect_fs() { echo btrfs; }
@@ -86,4 +87,8 @@ test_save_conf_dry_run_writes_nothing() {
   out=$(save_conf "$d/hosts/h.conf" 2>&1)
   assert_contains "$out" "DRY: write $d/hosts/h.conf"
   [[ ! -e "$d/hosts" ]] || fail "dry run created hosts dir"
+}
+test_save_conf_has_accent() {
+  source install.sh; ACCENT=pink; f=$(mktemp); save_conf "$f"
+  assert_contains "$(cat "$f")" 'ACCENT="pink"'; assert_contains "$(cat "$f")" 'CLAUDE_SETUP_DIR="'; rm -f "$f"
 }

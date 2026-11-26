@@ -7,10 +7,10 @@ source "$INSTALL_DIR/lib/common.sh"
 # shellcheck disable=SC1091
 source "$INSTALL_DIR/lib/detect.sh"
 
-ALL_MODULES=(base snapshots gpu laptop desktop shell gaming dev)
+ALL_MODULES=(base snapshots gpu laptop desktop theme shell gaming dev)
 MODULES_DIR="$INSTALL_DIR/modules"
 HOSTS_DIR="$INSTALL_DIR/hosts"
-CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES FLATPAK PRINTING GAMING_LAUNCHERS SCX BRAVE)
+CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES FLATPAK PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR)
 MENU=0
 ONLY=""
 
@@ -58,7 +58,7 @@ defaults_from_detection() {
   CPU=$(detect_cpu) GPU=$(detect_gpu) LAPTOP=$(detect_laptop) FS=$(detect_fs)
   BOOTLOADER=$(detect_bootloader) ENCRYPTED=$(detect_encrypted)
   KERNELS=$(detect_kernels) BLUETOOTH=$(detect_bluetooth)
-  FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0
+  FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0 ACCENT=blue CLAUDE_SETUP_DIR=""
   local m list=()
   for m in "${ALL_MODULES[@]}"; do
     [[ $m == snapshots && $FS != btrfs ]] && continue
@@ -97,7 +97,7 @@ show_menu() {
   local sel opt
   sel=$(_checklist "Módulos" "Qué instalar:" "$MODULES" \
     base "Base del sistema" snapshots "Snapshots btrfs" gpu "Drivers GPU" laptop "Portátil" \
-    desktop "Escritorio" shell "Shell" gaming "Gaming" dev "Desarrollo") || die "Cancelado"
+    desktop "Escritorio" theme "Tema MacTahoe" shell "Shell" gaming "Gaming" dev "Desarrollo") || die "Cancelado"
   MODULES=$sel
   local cur=""
   ((FLATPAK)) && cur+=" flatpak"

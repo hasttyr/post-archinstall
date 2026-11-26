@@ -141,3 +141,14 @@ test_kernel_headers() {
   KERNELS="linux-zen linux-lts"
   assert_eq "linux-zen-headers linux-lts-headers" "$(kernel_headers)"
 }
+test_soft_run_keeps_failed_cmd() {
+  DRY_RUN=0; FAILED_CMD="prev"; out=$(soft_run false 2>&1; echo "rc=$? f=$FAILED_CMD")
+  assert_contains "$out" "rc=0 f=prev"; assert_contains "$out" "WARN"
+}
+test_accent_value() {
+  ACCENT=green; assert_eq green "$(accent_value)"
+  unset ACCENT; assert_eq blue "$(accent_value)"
+  ACCENT=teal; assert_eq blue "$(accent_value 2> /dev/null)"
+  ACCENT=slate; assert_eq grey "$(accent_icon)"
+  ACCENT=blue; assert_eq blue "$(accent_icon)"
+}

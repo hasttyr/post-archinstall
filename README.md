@@ -11,6 +11,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
 - **desktop**: fuentes, códecs, portales, Firefox en español (según tu `LANG`; variantes sin paquete propio usan `es-mx`), Google Chrome y, opcionalmente, Brave, Bluetooth, impresión y Flatpak.
+- **theme**: tema MacTahoe (GTK, iconos y cursor) con efecto cristal y el logo de Arch, más las extensiones User Themes, Dash to Dock y Blur my Shell. El color de acento se elige en el menú (`ACCENT`).
 - **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `Agave Nerd Font Mono 12` como fuente de la terminal.
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.
 - **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI, VS Code (con la fuente `'Agave Nerd Font Mono'`) y git: ajustes recomendados si no los tienes, y te pide nombre y email si faltan.
@@ -38,7 +39,7 @@ sudo btrfs subvolume snapshot / /.snapshots-manual-antes
 ./install.sh -h           # ayuda
 ```
 
-Módulos válidos para `--only`: `base snapshots gpu laptop desktop shell gaming dev`.
+Módulos válidos para `--only`: `base snapshots gpu laptop desktop theme shell gaming dev`.
 
 `--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada, tampoco `hosts/<hostname>.conf`.
 
