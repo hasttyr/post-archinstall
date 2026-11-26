@@ -39,10 +39,18 @@ _desktop_gnome() {
 
 _flatpak_apps() { flatpak list --app --columns=application 2> /dev/null; }
 
-# _desktop_debloat: drop parental controls, GNOME Software and Flatpak (unused here).
+# Unused pieces of the gnome group (tecla stays: gnome-control-center needs it). flatpak last.
+_DEBLOAT_PKGS=(malcontent gnome-software epiphany evince
+  gnome-remote-desktop gnome-connections gnome-user-share rygel orca
+  gnome-tour yelp gnome-user-docs
+  gnome-maps gnome-weather gnome-contacts gnome-calendar gnome-clocks gnome-music decibels
+  snapshot simple-scan gnome-characters gnome-logs gnome-font-viewer
+  flatpak)
+
+# _desktop_debloat: remove the unused GNOME apps in one transaction.
 _desktop_debloat() {
   local p rm=()
-  for p in malcontent gnome-software flatpak; do
+  for p in "${_DEBLOAT_PKGS[@]}"; do
     is_installed "$p" || continue
     if [[ $p == flatpak && -n "$(_flatpak_apps)" ]]; then
       note "Se mantiene flatpak: tienes apps instaladas (flatpak list --app)"

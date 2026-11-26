@@ -152,9 +152,10 @@ test_desktop_firefox_policy_kept_notes() {
   _dg_run module_desktop; assert_contains "${NOTES[*]}" "RequestedLocales"
 }
 test_desktop_removes_unused_gnome_pkgs() {
-  _dg_setup; PACMAN_INSTALLED_CMD="printf 'malcontent\ngnome-software\nflatpak\n'"; _flatpak_apps() { :; }
+  _dg_setup; PACMAN_INSTALLED_CMD="printf 'flatpak\nmalcontent\ngnome-software\nepiphany\ngnome-tour\ntecla\n'"; _flatpak_apps() { :; }
   _dg_run module_desktop
-  assert_contains "$out" "DRY: sudo pacman -Rns --noconfirm malcontent gnome-software flatpak"
+  assert_contains "$out" "DRY: sudo pacman -Rns --noconfirm malcontent gnome-software epiphany gnome-tour flatpak"
+  assert_not_contains "$out" "tecla"
 }
 test_desktop_keeps_flatpak_with_apps() {
   _dg_setup; PACMAN_INSTALLED_CMD="printf 'malcontent\nflatpak\n'"; _flatpak_apps() { echo org.x.App; }
