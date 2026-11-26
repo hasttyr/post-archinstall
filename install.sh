@@ -33,6 +33,10 @@ parse_args() {
       --only)
         [[ -n ${2:-} ]] || die "--only requiere una lista de módulos"
         ONLY=${2//,/ }
+        local w
+        for w in $ONLY; do
+          [[ " ${ALL_MODULES[*]} " == *" $w "* ]] || die "Módulo desconocido: $w"
+        done
         shift
         ;;
       -h | --help) usage; exit 0 ;;
@@ -143,7 +147,7 @@ main() {
   LOG_FILE="$logdir/$(date +%Y-%m-%d_%H-%M-%S).log"
   preflight
 
-  local conf="$HOSTS_DIR/$(hostname).conf" interactive=0
+  local conf="$HOSTS_DIR/${HOSTNAME:-$(cat /etc/hostname)}.conf" interactive=0
   if [[ -f $conf ]]; then
     # shellcheck disable=SC1090
     source "$conf"

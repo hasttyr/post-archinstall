@@ -59,3 +59,7 @@ test_run_modules_missing_dies() {
   assert_contains "$out" "Falló el módulo base"
   rm -rf "$MODULES_DIR"
 }
+test_only_rejects_unknown_module() {
+  source install.sh; out=$(parse_args --only base,foo 2>&1) && fail "expected failure"
+  assert_contains "$out" "Módulo desconocido: foo"
+}
