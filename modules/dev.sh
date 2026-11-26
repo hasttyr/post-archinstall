@@ -79,7 +79,12 @@ module_dev() {
   fi
   _dev_fnm_shell
 
-  aur_install visual-studio-code-bin
-  set_vscode_font "$HOME/.config/Code/User/settings.json"
+  # The repo "code" (OSS build) conflicts with visual-studio-code-bin: keep it if present.
+  if is_installed code; then
+    set_vscode_font "$HOME/.config/Code - OSS/User/settings.json"
+  else
+    aur_install visual-studio-code-bin
+    set_vscode_font "$HOME/.config/Code/User/settings.json"
+  fi
   return 0
 }

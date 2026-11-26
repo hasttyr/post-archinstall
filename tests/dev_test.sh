@@ -98,3 +98,8 @@ test_dev_docker_prep_failure_stops() {
   module_dev > /dev/null 2>&1 && fail "expected non-zero return"
   assert_not_contains "$(cat "$ROOT/calls")" "pkg docker"
 }
+test_dev_vscode_oss_kept() {
+  _dev_setup; PACMAN_INSTALLED_CMD="printf 'code\n'"; _dev_run module_dev
+  assert_not_contains "$out" "visual-studio-code-bin"
+  assert_contains "$out" "DRY: write $HOME/.config/Code - OSS/User/settings.json"
+}

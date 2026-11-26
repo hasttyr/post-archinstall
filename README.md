@@ -26,7 +26,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 Haz un snapshot manual antes de la primera ejecución, por si hay que volver atrás:
 
 ```sh
-sudo btrfs subvolume snapshot / /.snapshots-manual-antes   # o: sudo snapper create -d "antes de arch-postinstall"
+sudo btrfs subvolume snapshot / /.snapshots-manual-antes
 ```
 
 ```sh
