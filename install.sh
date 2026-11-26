@@ -146,6 +146,11 @@ main() {
   mkdir -p "$logdir"
   LOG_FILE="$logdir/$(date +%Y-%m-%d_%H-%M-%S).log"
   preflight
+  if [[ ${SKIP_SUDO_CHECK:-0} != 1 ]]; then
+    # Keep the sudo timestamp fresh; stops when this script dies.
+    while kill -0 $$ 2> /dev/null; do sudo -n true 2> /dev/null; sleep 50; done &
+    trap 'kill $! 2> /dev/null' EXIT
+  fi
 
   local conf="$HOSTS_DIR/${HOSTNAME:-$(cat /etc/hostname)}.conf" interactive=0
   if [[ -f $conf ]]; then

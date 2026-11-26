@@ -12,7 +12,6 @@ _mod_setup() {
   sudo() { "$@"; }
   _ufw_active() { return 1; }
   _has_yay() { return 0; }
-  _snapper_configured() { return 1; }
   _is_mountpoint() { return 1; }
 }
 
@@ -66,11 +65,12 @@ test_base_pacman_conf_idempotent() {
   _base_pacman_conf > /dev/null 2>&1 && fail "second run reported a change"
   assert_eq "$c1" "$(cat "$ROOT/etc/pacman.conf")"
 }
-test_base_pacman_sy_only_on_change() {
+test_base_syu_runs_after_conf_edit() {
   _mod_setup
-  out=$(module_base 2>&1); assert_contains "$out" "DRY: sudo sed -i"; assert_contains "$out" "pacman -Sy"
-  printf 'Color\nParallelDownloads = 10\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' > "$ROOT/etc/pacman.conf"
-  out=$(module_base 2>&1); assert_not_contains "$out" "sed -i"; assert_not_contains "$out" "pacman -Sy"
+  out=$(module_base 2>&1)
+  assert_contains "$out" "DRY: sudo pacman -Syu --noconfirm"
+  assert_not_contains "$out" "pacman -Sy "
+  [[ "$out" == *"sed -i"*"pacman -Syu"* ]] || fail "sed must precede -Syu"
 }
 
 test_snapshots_existing_mount() {
@@ -81,6 +81,20 @@ test_snapshots_existing_mount() {
   assert_contains "$out" "snapper -c root create-config /"
   assert_contains "$out" "chmod 750 $ROOT/.snapshots"
   assert_contains "$out" "TIMELINE_LIMIT_HOURLY=5"
+  order=$(grep '^DRY:' <<< "$out" | grep -oE 'umount|rmdir|create-config|subvolume delete|mkdir|mount -a|chmod 750' | paste -sd,)
+  assert_eq "umount,rmdir,create-config,subvolume delete,mkdir,mount -a,chmod 750" "$order"
+}
+test_snapshots_failure_stops_sequence() {
+  _mod_setup; _is_mountpoint() { return 0; }; DRY_RUN=0 SUDO=""
+  : > "$ROOT/calls"
+  run() { echo "$*" >> "$ROOT/calls"; [[ "$*" != umount* ]]; }
+  pkg_install() { :; }; enable_service() { :; }
+  module_snapshots > "$ROOT/out" 2>&1 && fail "expected non-zero return"
+  assert_contains "$(cat "$ROOT/out")" "umount"
+  calls=$(cat "$ROOT/calls")
+  assert_contains "$calls" "umount"
+  assert_not_contains "$calls" "create-config"
+  assert_not_contains "$calls" "subvolume delete"
 }
 test_snapshots_no_mount_just_create() {
   _mod_setup
@@ -89,10 +103,11 @@ test_snapshots_no_mount_just_create() {
   assert_not_contains "$out" "umount"
 }
 test_snapshots_configured_skips_create() {
-  _mod_setup; _snapper_configured() { return 0; }
+  _mod_setup; mkdir -p "$ROOT/etc/snapper/configs"; : > "$ROOT/etc/snapper/configs/root"; _is_mountpoint() { return 0; }
   out=$(module_snapshots 2>&1)
   assert_not_contains "$out" "create-config"
   assert_contains "$out" "set-config"
+  assert_not_contains "$out" "umount"
 }
 test_snapshots_sdboot_no_grub_btrfs() {
   _mod_setup; BOOTLOADER=systemd-boot

@@ -43,7 +43,8 @@ _base_yay() {
 
 module_base() {
   log "Configurando sistema base..."
-  _base_pacman_conf && run $SUDO pacman -Sy
+  _base_pacman_conf
+  run $SUDO pacman -Syu --noconfirm
   [[ "$CPU" == intel || "$CPU" == amd ]] && pkg_install "${CPU}-ucode"
   pkg_install reflector pacman-contrib zram-generator fwupd
 
