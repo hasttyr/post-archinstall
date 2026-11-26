@@ -1,0 +1,99 @@
+# GPU driver module. Sourced by install.sh; entry point is module_gpu.
+
+# State queries (test seams).
+_pkg_exists() { pacman -Si "$1" > /dev/null 2>&1; }
+_nvidia_modeset() { cat "$ROOT/sys/module/nvidia_drm/parameters/modeset" 2> /dev/null; }
+_loader_entries() {
+  local -a s=(); [[ -n "$SUDO" ]] && s=($SUDO -n)
+  "${s[@]}" find "$ROOT/boot/loader/entries" -maxdepth 1 -name '*.conf' 2> /dev/null
+}
+
+# _has_token <line> <token>: whole-word match.
+_has_token() { [[ " $1 " == *" $2 "* ]]; }
+
+# _append_token <file> <param> <sudo|"">: rewrite lines matching the file kind.
+# Prints nothing; returns 0 when the file changed, 1 when untouched.
+#   kind cmdline: whole file is one line, token appended.
+#   kind entry:   `options` lines, token appended.
+#   kind grub:    GRUB_CMDLINE_LINUX_DEFAULT="...", token inserted before the closing quote.
+_append_token() {
+  local kind=$1 file=$2 param=$3 cur new
+  cur=$(_current "$file" sudo) || return 1
+  [[ -n "$cur" ]] || return 1
+  new=$(awk -v kind="$kind" -v p="$param" '
+    function has(s,   n, a, i) { n = split(s, a, /[ \t"]+/); for (i = 1; i <= n; i++) if (a[i] == p) return 1; return 0 }
+    kind == "cmdline" { sub(/[ \t]+$/, ""); if (!has($0)) $0 = $0 " " p; print; next }
+    kind == "entry" && /^options[ \t]/ { if (!has($0)) $0 = $0 " " p; print; next }
+    kind == "grub" && /^GRUB_CMDLINE_LINUX_DEFAULT=/ {
+      if (!has($0)) { q = substr($0, length($0), 1); $0 = substr($0, 1, length($0) - 1) " " p q }
+      print; next }
+    { print }' <<< "$cur")
+  [[ "$new" == "$cur" ]] && return 1
+  _store "$file" "$new" sudo
+}
+
+add_kernel_param() {
+  local param=$1 f changed=1
+  case "$BOOTLOADER" in
+    systemd-boot)
+      if _priv sudo test -e "$ROOT/etc/kernel/cmdline"; then
+        _append_token cmdline "$ROOT/etc/kernel/cmdline" "$param" && run $SUDO mkinitcpio -P
+      else
+        while IFS= read -r f; do
+          [[ -n "$f" ]] && _append_token entry "$f" "$param"
+        done < <(_loader_entries)
+      fi ;;
+    grub)
+      _append_token grub "$ROOT/etc/default/grub" "$param" && run $SUDO grub-mkconfig -o /boot/grub/grub.cfg ;;
+    *)
+      note "Añade el parámetro de arranque $param a mano en tu gestor de arranque" ;;
+  esac
+  return 0
+}
+
+# _gpu_install <pkgs...>: install only names that exist in the repos; warn on the rest.
+_gpu_install() {
+  local p ok=()
+  for p in "$@"; do
+    if _pkg_exists "$p"; then ok+=("$p"); else warn "El paquete $p no existe en los repos; se omite"; fi
+  done
+  ((${#ok[@]})) && pkg_install "${ok[@]}"
+  return 0
+}
+
+module_gpu() {
+  local -a pkgs=() amd=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon)
+  local -a intel=(mesa lib32-mesa vulkan-intel lib32-vulkan-intel intel-media-driver)
+  local nv=0 k
+  case "$GPU" in
+    amd) pkgs=("${amd[@]}") ;;
+    intel) pkgs=("${intel[@]}") ;;
+    nvidia) nv=1 ;;
+    hybrid-amd-nvidia) nv=1; pkgs=("${amd[@]}" nvidia-prime switcheroo-control) ;;
+    hybrid-intel-nvidia) nv=1; pkgs=("${intel[@]}" nvidia-prime switcheroo-control) ;;
+    *) warn "GPU desconocida; no se instala ningún driver"; return 0 ;;
+  esac
+  log "Configurando drivers GPU..."
+  if ((nv)); then
+    if [[ "$KERNELS" == linux ]]; then
+      pkgs+=(nvidia-open)
+    else
+      pkgs+=(nvidia-open-dkms)
+      for k in $KERNELS; do pkgs+=("$k-headers"); done
+    fi
+    pkgs+=(nvidia-utils lib32-nvidia-utils nvidia-settings)
+  fi
+  _gpu_install "${pkgs[@]}"
+
+  if ((nv)); then
+    [[ "$(_nvidia_modeset)" == Y ]] || add_kernel_param nvidia_drm.modeset=1
+    enable_service nvidia-suspend.service
+    enable_service nvidia-hibernate.service
+    enable_service nvidia-resume.service
+    write_file "$ROOT/etc/modprobe.d/nvidia.conf" \
+      "options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_DynamicPowerManagement=0x02" sudo
+    note "Reinicia para cargar el driver NVIDIA"
+  fi
+  [[ "$GPU" == hybrid-* ]] && enable_service switcheroo-control.service
+  return 0
+}
