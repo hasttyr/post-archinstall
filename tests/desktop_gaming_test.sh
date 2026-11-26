@@ -37,6 +37,24 @@ test_desktop_flatpak() {
   _dg_setup; FLATPAK=1; _dg_run module_desktop
   assert_contains "$out" "DRY: sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
 }
+test_desktop_browsers() {
+  _dg_setup; LANG=es_CO.UTF-8; _dg_run module_desktop
+  assert_contains "$out" "firefox firefox-i18n-es-mx"
+  assert_contains "$out" "DRY: write $ROOT/etc/firefox/policies/policies.json"
+  assert_contains "$out" "google-chrome"; assert_not_contains "$out" "brave"
+  BRAVE=1 LANG=es_ES.UTF-8; _dg_run module_desktop
+  assert_contains "$out" "firefox-i18n-es-es"; assert_contains "$out" "brave-bin"
+}
+test_desktop_firefox_policy_content() {
+  _dg_setup; DRY_RUN=0; LANG=es_AR.UTF-8; SUDO=""
+  pkg_install() { :; }; aur_install() { :; }
+  _desktop_browsers > /dev/null 2>&1
+  assert_eq '["es-AR"]' "$(jq -c .policies.RequestedLocales "$ROOT/etc/firefox/policies/policies.json")"
+}
+test_desktop_firefox_policy_kept() {
+  _dg_setup; mkdir -p "$ROOT/etc/firefox/policies"; echo '{}' > "$ROOT/etc/firefox/policies/policies.json"
+  _dg_run module_desktop; assert_not_contains "$out" "policies.json"
+}
 test_gaming_packages_and_aur() {
   _dg_setup; _dg_run module_gaming
   assert_contains "$out" "lib32-mangohud"; assert_contains "$out" "gamescope"

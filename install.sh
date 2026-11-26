@@ -10,7 +10,7 @@ source "$INSTALL_DIR/lib/detect.sh"
 ALL_MODULES=(base snapshots gpu laptop desktop shell gaming dev)
 MODULES_DIR="$INSTALL_DIR/modules"
 HOSTS_DIR="$INSTALL_DIR/hosts"
-CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES FLATPAK PRINTING GAMING_LAUNCHERS SCX)
+CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES FLATPAK PRINTING GAMING_LAUNCHERS SCX BRAVE)
 MENU=0
 ONLY=""
 
@@ -58,7 +58,7 @@ defaults_from_detection() {
   CPU=$(detect_cpu) GPU=$(detect_gpu) LAPTOP=$(detect_laptop) FS=$(detect_fs)
   BOOTLOADER=$(detect_bootloader) ENCRYPTED=$(detect_encrypted)
   KERNELS=$(detect_kernels) BLUETOOTH=$(detect_bluetooth)
-  FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=1
+  FLATPAK=0 PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0
   local m list=()
   for m in "${ALL_MODULES[@]}"; do
     [[ $m == snapshots && $FS != btrfs ]] && continue
@@ -105,16 +105,18 @@ show_menu() {
   [[ " $GAMING_LAUNCHERS " == *" lutris "* ]] && cur+=" lutris"
   [[ " $GAMING_LAUNCHERS " == *" heroic "* ]] && cur+=" heroic"
   ((SCX)) && cur+=" scx"
+  ((${BRAVE:-0})) && cur+=" brave"
   opt=$(_checklist "Opcionales" "Extras:" "$cur" \
     flatpak "Flatpak" printing "Impresión" lutris "Lutris" heroic "Heroic" \
-    scx "Planificador scx_lavd") || die "Cancelado"
-  FLATPAK=0 PRINTING=0 SCX=0 GAMING_LAUNCHERS=""
+    scx "Planificador scx_lavd" brave "Navegador Brave") || die "Cancelado"
+  FLATPAK=0 PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS=""
   local o
   for o in $opt; do
     case $o in
       flatpak) FLATPAK=1 ;;
       printing) PRINTING=1 ;;
       scx) SCX=1 ;;
+      brave) BRAVE=1 ;;
       lutris | heroic) GAMING_LAUNCHERS="${GAMING_LAUNCHERS:+$GAMING_LAUNCHERS }$o" ;;
     esac
   done

@@ -10,10 +10,10 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - **snapshots**: snapper + snap-pac sobre btrfs (solo si `/` es btrfs).
 - **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
-- **desktop**: fuentes, códecs, portales y, opcionalmente, Bluetooth, impresión y Flatpak.
+- **desktop**: fuentes, códecs, portales, Firefox en español (según tu `LANG`; variantes sin paquete propio usan `es-mx`), Google Chrome y, opcionalmente, Brave, Bluetooth, impresión y Flatpak.
 - **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `Agave Nerd Font Mono 12` como fuente de la terminal.
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.
-- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI y VS Code (con la fuente `'Agave Nerd Font Mono'`).
+- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI, VS Code (con la fuente `'Agave Nerd Font Mono'`) y git: ajustes recomendados si no los tienes, y te pide nombre y email si faltan.
 
 ## Requisitos
 
