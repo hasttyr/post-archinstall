@@ -45,11 +45,18 @@ _dev_vscode() {
     soft_run code --install-extension "$id"
   done < "$src/extensions.txt"
   if [[ -e "$dst" ]]; then
-    note "Ya tienes $dst: compáralo a mano con $src/settings.json"
+    cmp -s "$dst" "$src/settings.json" || note "Ya tienes $dst: compáralo a mano con $src/settings.json"
   else
     [[ "$DRY_RUN" == 1 ]] || mkdir -p "$(dirname "$dst")"
     write_file "$dst" "$(cat "$src/settings.json")"
   fi
+}
+
+# _dev_vscode_all <settings.json>: extensions + settings, then the font unless already set.
+_dev_vscode_all() {
+  _dev_vscode "$1"
+  [[ -f "$1" ]] && grep -q '"editor.fontFamily"' "$1" && return 0
+  set_vscode_font "$1"
 }
 
 _dev_git() {
@@ -154,11 +161,7 @@ module_dev() {
   else
     aur_install visual-studio-code-bin
   fi
-  # The copied settings.json already sets the font; patch only a pre-existing one.
-  local had=0
-  [[ -e "$vs" ]] && had=1
-  _dev_vscode "$vs"
-  ((had)) && set_vscode_font "$vs"
+  _dev_vscode_all "$vs"
   _dev_git
   return 0
 }

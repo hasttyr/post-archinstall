@@ -92,3 +92,21 @@ test_save_conf_has_accent() {
   source install.sh; ACCENT=pink; f=$(mktemp); save_conf "$f"
   assert_contains "$(cat "$f")" 'ACCENT="pink"'; assert_contains "$(cat "$f")" 'CLAUDE_SETUP_DIR="'; rm -f "$f"
 }
+test_menu_accent_radiolist() {
+  source install.sh; CPU=x GPU=x LAPTOP=0 FS=x BOOTLOADER=x ENCRYPTED=0 KERNELS=x
+  MODULES=base FLATPAK=0 PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS="" ACCENT=purple
+  W=$(mktemp)
+  whiptail() {
+    case "$2" in
+      "Color de acento") echo "$*" > "$W"; echo green >&2 ;;
+      Confirmar) echo "$*" >> "$W.c" ;;
+      *) echo base >&2 ;;
+    esac
+  }
+  show_menu
+  assert_eq green "$ACCENT"
+  assert_contains "$(cat "$W")" "--radiolist"
+  assert_contains "$(cat "$W")" "purple purple ON"
+  assert_contains "$(cat "$W")" "slate slate OFF"
+  assert_contains "$(cat "$W.c")" "Acento: green"
+}

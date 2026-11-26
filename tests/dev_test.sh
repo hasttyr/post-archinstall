@@ -161,3 +161,12 @@ test_dev_vscode_ext_failure_soft() {
 test_vendored_vscode_files_present() {
   [[ -s files/vscode/extensions.txt && -s files/vscode/settings.json ]] || fail missing
 }
+test_dev_vscode_rerun_quiet() {
+  _dev_setup; DRY_RUN=0; src=$(mktemp -d)/config/vscode; mkdir -p "$src"; CLAUDE_SETUP_DIR=${src%/config/vscode}
+  : > "$src/extensions.txt"; printf '{\n // c\n "editor.fontFamily": "Agave Nerd Font Mono"\n}\n' > "$src/settings.json"
+  vs="$HOME/c/settings.json"; mkdir -p "${vs%/*}"; cp "$src/settings.json" "$vs"
+  declare -F _dev_vscode_all > /dev/null || fail "no _dev_vscode_all"
+  code() { :; }; _dev_run_vscode() { _dev_vscode_all "$vs"; }; _dev_run _dev_run_vscode
+  assert_not_contains "$out" "No se pudo editar"
+  assert_not_contains "${NOTES[*]}" "compáralo"
+}

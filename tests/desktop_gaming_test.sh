@@ -147,3 +147,7 @@ test_gaming_headers_before_xpadneo() {
   MODULES="base gaming"; _dg_run module_gaming
   [[ "$out" == *"linux-lts-headers"*"xpadneo-dkms"* ]] || fail "lts headers must precede xpadneo-dkms"
 }
+test_desktop_browsers_lang_unset() {
+  _dg_setup; unset LANG; set -u; _dg_run module_desktop; set +u
+  assert_contains "$out" "firefox-i18n-es-mx"
+}

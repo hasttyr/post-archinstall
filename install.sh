@@ -120,6 +120,10 @@ show_menu() {
       lutris | heroic) GAMING_LAUNCHERS="${GAMING_LAUNCHERS:+$GAMING_LAUNCHERS }$o" ;;
     esac
   done
+  local a items=()
+  for a in $ACCENTS; do items+=("$a" "$a" "$([[ $a == "${ACCENT:-blue}" ]] && echo ON || echo OFF)"); done
+  ACCENT=$(whiptail --title "Color de acento" --radiolist "Acento de GNOME y de los iconos:" 18 60 8 \
+    "${items[@]}" 3>&1 1>&2 2>&3) || die "Cancelado"
   whiptail --title "Confirmar" --yesno "CPU: $CPU
 GPU: $GPU
 Portátil: $LAPTOP
@@ -127,6 +131,7 @@ Sistema de archivos: $FS
 Bootloader: $BOOTLOADER
 Cifrado: $ENCRYPTED
 Kernels: $KERNELS
+Acento: $ACCENT
 
 Módulos: $MODULES
 

@@ -3,8 +3,8 @@
 
 # _firefox_lang: langpack suffix for $LANG; other Spanish variants fall back to es-mx.
 _firefox_lang() {
-  case "${LANG%%.*}" in
-    es_AR) echo es-ar ;; es_CL) echo es-cl ;; es_ES) echo es-es ;; *) echo es-mx ;;
+  case "${LANG:-}" in
+    es_AR*) echo es-ar ;; es_CL*) echo es-cl ;; es_ES*) echo es-es ;; *) echo es-mx ;;
   esac
 }
 
