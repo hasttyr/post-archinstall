@@ -100,3 +100,12 @@ test_unreadable_file_untouched() {
   write_file "$f" "x" 2>/dev/null && fail "write_file returned 0"
   chmod 600 "$f"; assert_eq "secret" "$(cat "$f")"
 }
+test_enable_service_no_start() {
+  DRY_RUN=1; SUDO=sudo; systemctl() { return 1; }
+  out=$(enable_service foo.service --no-start 2>/dev/null)
+  assert_eq "DRY: sudo systemctl enable foo.service" "$out"
+  out=$(enable_service foo.service 2>/dev/null)
+  assert_eq "DRY: sudo systemctl enable --now foo.service" "$out"
+  systemctl() { return 0; }
+  assert_eq "" "$(enable_service foo.service --no-start 2>/dev/null)"
+}

@@ -40,9 +40,10 @@ test_gpu_nvidia_plain_linux() {
 test_gpu_nvidia_services_modprobe_note() {
   _gpu_setup; GPU=nvidia
   module_gpu > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out")
-  assert_contains "$out" "enable --now nvidia-suspend.service"
-  assert_contains "$out" "enable --now nvidia-hibernate.service"
-  assert_contains "$out" "enable --now nvidia-resume.service"
+  assert_contains "$out" "systemctl enable nvidia-suspend.service"
+  assert_contains "$out" "systemctl enable nvidia-hibernate.service"
+  assert_contains "$out" "systemctl enable nvidia-resume.service"
+  assert_not_contains "$out" "enable --now nvidia-"
   assert_contains "$out" "DRY: write $ROOT/etc/modprobe.d/nvidia.conf"
   assert_contains "$(printf '%s\n' "${NOTES[@]}")" "Reinicia para cargar el driver NVIDIA"
 }
@@ -136,4 +137,19 @@ test_laptop_warnings() {
   assert_contains "$out" "WARN: tlp"
   assert_contains "$out" "s2idle"
   assert_contains "$out" "inalámbrica"
+}
+
+test_kernel_param_nothing_edited_warns() {
+  _gpu_setup; BOOTLOADER=systemd-boot DRY_RUN=0 SUDO=""
+  out=$(add_kernel_param nvidia_drm.modeset=1 2>&1)
+  assert_contains "$out" "WARN:"
+  add_kernel_param nvidia_drm.modeset=1 > /dev/null 2>&1
+  assert_contains "$(printf '%s\n' "${NOTES[@]}")" "nvidia_drm.modeset=1"
+}
+test_kernel_param_present_no_warn() {
+  _gpu_setup; mkdir -p "$ROOT/boot/loader/entries"
+  echo "options root=x nvidia_drm.modeset=1" > "$ROOT/boot/loader/entries/a.conf"
+  BOOTLOADER=systemd-boot DRY_RUN=0 SUDO=""
+  out=$(add_kernel_param nvidia_drm.modeset=1 2>&1)
+  assert_not_contains "$out" "WARN:"
 }

@@ -12,14 +12,15 @@ _loader_entries() {
 _has_token() { [[ " $1 " == *" $2 "* ]]; }
 
 # _append_token <file> <param> <sudo|"">: rewrite lines matching the file kind.
-# Prints nothing; returns 0 when the file changed, 1 when untouched.
+# Returns 0 when the file changed, 1 when the token was already present, 2 when
+# there was nothing to edit (file absent or unreadable).
 #   kind cmdline: whole file is one line, token appended.
 #   kind entry:   `options` lines, token appended.
 #   kind grub:    GRUB_CMDLINE_LINUX_DEFAULT="...", token inserted before the closing quote.
 _append_token() {
   local kind=$1 file=$2 param=$3 cur new
   cur=$(_current "$file" sudo) || return 1
-  [[ -n "$cur" ]] || return 1
+  [[ -n "$cur" ]] || return 2
   new=$(awk -v kind="$kind" -v p="$param" '
     function has(s,   n, a, i) { n = split(s, a, /[ \t"]+/); for (i = 1; i <= n; i++) if (a[i] == p) return 1; return 0 }
     kind == "cmdline" { sub(/[ \t]+$/, ""); if (!has($0)) $0 = $0 " " p; print; next }
@@ -33,21 +34,31 @@ _append_token() {
 }
 
 add_kernel_param() {
-  local param=$1 f changed=1
+  local param=$1 f rc seen=0
   case "$BOOTLOADER" in
     systemd-boot)
       if _priv sudo test -e "$ROOT/etc/kernel/cmdline"; then
-        _append_token cmdline "$ROOT/etc/kernel/cmdline" "$param" && run $SUDO mkinitcpio -P
+        _append_token cmdline "$ROOT/etc/kernel/cmdline" "$param"; rc=$?
+        [[ $rc == 0 ]] && run $SUDO mkinitcpio -P
+        [[ $rc == 2 ]] || seen=1
       else
         while IFS= read -r f; do
-          [[ -n "$f" ]] && _append_token entry "$f" "$param"
+          [[ -n "$f" ]] || continue
+          _append_token entry "$f" "$param"; rc=$?
+          [[ $rc == 2 ]] || seen=1
         done < <(_loader_entries)
       fi ;;
     grub)
-      _append_token grub "$ROOT/etc/default/grub" "$param" && run $SUDO grub-mkconfig -o /boot/grub/grub.cfg ;;
+      _append_token grub "$ROOT/etc/default/grub" "$param"; rc=$?
+      [[ $rc == 0 ]] && run $SUDO grub-mkconfig -o /boot/grub/grub.cfg
+      [[ $rc == 2 ]] || seen=1 ;;
     *)
-      note "Añade el parámetro de arranque $param a mano en tu gestor de arranque" ;;
+      note "Añade el parámetro de arranque $param a mano en tu gestor de arranque"; seen=1 ;;
   esac
+  if ((!seen)); then
+    warn "No se pudo editar la configuración de arranque; no se añadió $param"
+    note "Añade $param a mano a la línea de comandos del kernel"
+  fi
   return 0
 }
 
@@ -87,9 +98,9 @@ module_gpu() {
 
   if ((nv)); then
     [[ "$(_nvidia_modeset)" == Y ]] || add_kernel_param nvidia_drm.modeset=1
-    enable_service nvidia-suspend.service
-    enable_service nvidia-hibernate.service
-    enable_service nvidia-resume.service
+    enable_service nvidia-suspend.service --no-start
+    enable_service nvidia-hibernate.service --no-start
+    enable_service nvidia-resume.service --no-start
     write_file "$ROOT/etc/modprobe.d/nvidia.conf" \
       "options nvidia NVreg_PreserveVideoMemoryAllocations=1 NVreg_DynamicPowerManagement=0x02" sudo
     note "Reinicia para cargar el driver NVIDIA"

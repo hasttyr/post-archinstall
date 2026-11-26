@@ -119,11 +119,18 @@ write_block() {
   _store "$file" "$new" ""
 }
 
+# enable_service <unit> [--user] [--no-start]: --no-start enables without --now.
 enable_service() {
-  local unit=$1 scope=${2:-} pre=$SUDO
-  [[ "$scope" == --user ]] && pre=""
+  local unit=$1 scope="" now=--now pre=$SUDO a
+  shift
+  for a in "$@"; do
+    case "$a" in
+      --user) scope=--user; pre="" ;;
+      --no-start) now="" ;;
+    esac
+  done
   systemctl ${scope:+"$scope"} is-enabled --quiet "$unit" 2> /dev/null && return 0
-  run $pre systemctl ${scope:+"$scope"} enable --now "$unit"
+  run $pre systemctl ${scope:+"$scope"} enable ${now:+"$now"} "$unit"
 }
 
 add_group() {
