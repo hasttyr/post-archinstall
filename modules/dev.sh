@@ -7,6 +7,47 @@ _VSCODE_FONT="'Agave Nerd Font Mono'"
 _fnm_has_lts() { fnm list 2> /dev/null | grep -qi lts; }
 # A btrfs subvolume root always has inode 256.
 _is_subvolume() { [[ "$(stat -c %i "$1" 2> /dev/null)" == 256 ]]; }
+_git_get() { git config --global --get "$1" 2> /dev/null; }
+_git_ask() { whiptail --title "Git" --inputbox "$1" 10 60 3>&1 1>&2 2>&3; }
+_gh_logged_in() { gh auth status > /dev/null 2>&1; }
+
+# Non-personal git defaults; set only when the key is unset.
+_GIT_DEFAULTS=(
+  init.defaultBranch=main
+  pull.rebase=true
+  rebase.autoStash=true
+  push.autoSetupRemote=true
+  fetch.prune=true
+  rerere.enabled=true
+  diff.colorMoved=zebra
+  diff.algorithm=histogram
+  merge.conflictStyle=zdiff3
+  "core.editor=code --wait"
+)
+
+_dev_git() {
+  local kv key val label
+  for kv in "${_GIT_DEFAULTS[@]}"; do
+    key=${kv%%=*}
+    [[ -n "$(_git_get "$key")" ]] || run git config --global "$key" "${kv#*=}"
+  done
+  # Identity is personal: ask for it, never invent it.
+  for key in user.name user.email; do
+    [[ -n "$(_git_get "$key")" ]] && continue
+    [[ $key == user.name ]] && label="Nombre para los commits de git:" || label="Email para los commits de git:"
+    if [[ "$DRY_RUN" == 1 ]]; then
+      log "dry-run: se pediría $key"
+      continue
+    fi
+    val=$(_git_ask "$label") || val=""
+    if [[ -n "$val" ]]; then
+      run git config --global "$key" "$val"
+    else
+      note "Configura git a mano: git config --global $key \"...\""
+    fi
+  done
+  _gh_logged_in || note "Inicia sesión en GitHub: gh auth login && gh auth setup-git"
+}
 
 # set_vscode_font <settings.json>: set the font keys only when absent.
 set_vscode_font() {
@@ -86,5 +127,6 @@ module_dev() {
     aur_install visual-studio-code-bin
     set_vscode_font "$HOME/.config/Code/User/settings.json"
   fi
+  _dev_git
   return 0
 }

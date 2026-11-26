@@ -12,6 +12,8 @@ _dev_setup() {
   _fnm_has_lts() { return 1; }
   _is_subvolume() { return 1; }
   _has_yay() { return 0; }
+  _git_get() { return 1; }
+  _gh_logged_in() { return 1; }
 }
 _dev_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
 
@@ -102,4 +104,26 @@ test_dev_vscode_oss_kept() {
   _dev_setup; PACMAN_INSTALLED_CMD="printf 'code\n'"; _dev_run module_dev
   assert_not_contains "$out" "visual-studio-code-bin"
   assert_contains "$out" "DRY: write $HOME/.config/Code - OSS/User/settings.json"
+}
+test_dev_git_defaults() {
+  _dev_setup; _dev_run module_dev
+  assert_contains "$out" "DRY: git config --global init.defaultBranch main"
+  assert_contains "$out" "DRY: git config --global core.editor code --wait"
+  assert_contains "$out" "dry-run: se pediría user.email"
+  assert_contains "${NOTES[*]}" "gh auth login"
+}
+test_dev_git_keeps_existing() {
+  _dev_setup; _git_get() { echo x; }; _gh_logged_in() { return 0; }; _dev_run module_dev
+  assert_not_contains "$out" "git config"
+  assert_not_contains "$out" "se pediría"
+  assert_not_contains "${NOTES[*]}" "gh auth"
+}
+test_dev_git_identity_prompted() {
+  _dev_setup; DRY_RUN=0; : > "$ROOT/calls"
+  git() { echo "git $*" >> "$ROOT/calls"; }
+  _git_ask() { [[ "$1" == Nombre* ]] && echo "Ana"; }
+  _dev_git > /dev/null 2>&1
+  assert_contains "$(cat "$ROOT/calls")" "git config --global user.name Ana"
+  assert_not_contains "$(cat "$ROOT/calls")" "user.email"
+  assert_contains "${NOTES[*]}" "git config --global user.email"
 }
