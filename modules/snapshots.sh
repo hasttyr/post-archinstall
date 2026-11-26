@@ -34,7 +34,7 @@ module_snapshots() {
   fi
 
   run $SUDO snapper -c root set-config TIMELINE_LIMIT_HOURLY=5 TIMELINE_LIMIT_DAILY=7 \
-    TIMELINE_LIMIT_WEEKLY=0 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0
+    TIMELINE_LIMIT_WEEKLY=0 TIMELINE_LIMIT_MONTHLY=0 TIMELINE_LIMIT_YEARLY=0 || return 1
   enable_service snapper-timeline.timer
   enable_service snapper-cleanup.timer
 
@@ -43,6 +43,6 @@ module_snapshots() {
       pkg_install grub-btrfs
       enable_service grub-btrfsd.service ;;
     limine) aur_install limine-snapper-sync ;;
-    *) note "Rollback manual: arranca un snapshot desde el menú del cargador o restaura con snapper rollback" ;;
+    *) note "Rollback manual desde un live USB: sigue la sección «Rollback» del README" ;;
   esac
 }

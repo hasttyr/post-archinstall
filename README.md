@@ -11,9 +11,9 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
 - **desktop**: fuentes, códecs, portales y, opcionalmente, Bluetooth, impresión y Flatpak.
-- **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`.
+- **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `Agave Nerd Font Mono 12` como fuente de la terminal.
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.
-- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI y VS Code.
+- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI y VS Code (con la fuente `'Agave Nerd Font Mono'`).
 
 ## Requisitos
 
@@ -22,6 +22,12 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - Conexión a internet.
 
 ## Uso
+
+Haz un snapshot manual antes de la primera ejecución, por si hay que volver atrás:
+
+```sh
+sudo btrfs subvolume snapshot / /.snapshots-manual-antes   # o: sudo snapper create -d "antes de arch-postinstall"
+```
 
 ```sh
 ./install.sh              # menú si no hay hosts/<hostname>.conf; si existe, lo reutiliza
@@ -33,7 +39,9 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 
 Módulos válidos para `--only`: `base snapshots gpu laptop desktop shell gaming dev`.
 
-`--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada.
+`--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada, tampoco `hosts/<hostname>.conf`.
+
+Si un paso falla, el script se detiene y muestra el módulo y el comando que falló (también queda en el log).
 
 ## Configuración por host
 
@@ -48,11 +56,27 @@ Cada ejecución escribe un log en `~/.local/state/arch-postinstall/`, con el nom
 
 ## Avisos importantes
 
-- **Rollback con systemd-boot**: no hay arranque desde snapshots. El rollback es manual: arranca un live USB y ejecuta `snapper rollback`. Como red de seguridad se instala `linux-lts`; elígelo en el menú de systemd-boot si el kernel nuevo o el driver NVIDIA fallan.
+- **Rollback con systemd-boot**: no hay arranque desde snapshots. El rollback es manual desde un live USB (ver [Rollback](#rollback)). Como red de seguridad se instala `linux-lts`; elígelo en el menú de systemd-boot si el kernel nuevo o el driver NVIDIA fallan. En sistemas con UKI (`/etc/kernel/cmdline`) se crea `linux-lts.preset` con `default_uki` para que aparezca en el menú.
 - **Anticheat de kernel**: los juegos con anticheat de kernel (Valorant, etc.) no funcionan en Linux.
+- **ufw**: bloquea Steam Remote Play y las transferencias LAN de Steam (puertos 27031-27036). Ábrelos con `ufw allow` si los usas.
 - **Grupo `docker`**: pertenecer al grupo `docker` equivale a root. Además, Docker publica puertos saltándose ufw.
-- **oh-my-zsh**: si `~/.zshrc` carga oh-my-zsh, el script avisa y te sugiere quitarlo. No lo toca: solo edita su propio bloque marcado (`# >>> arch-postinstall... >>>`).
+- **oh-my-zsh**: si `~/.zshrc` carga oh-my-zsh, sigue cargándose junto al bloque gestionado (compinit duplicado, arranque más lento). El script avisa y te sugiere quitar sus líneas. No lo toca: solo edita su propio bloque marcado (`# >>> arch-postinstall... >>>`).
 - **Idempotencia**: volver a ejecutar el script no reinstala paquetes ni modifica ficheros ya correctos.
+
+## Rollback
+
+Con `rootflags=subvol=@` en la línea de arranque, `snapper rollback` no sirve: cambia el subvolumen por defecto y el arranque lo ignora. Restaura a mano desde un live USB:
+
+```sh
+cryptsetup open /dev/<particion-luks> root     # solo si el disco está cifrado
+mount -o subvolid=5 /dev/mapper/root /mnt      # sin cifrado: el dispositivo btrfs directamente
+mv /mnt/@ /mnt/@.broken
+btrfs subvolume snapshot /mnt/@.broken/.snapshots/<N>/snapshot /mnt/@
+umount /mnt
+reboot
+```
+
+`<N>` es el número del snapshot (`ls /mnt/@.broken/.snapshots`). Para el snapshot manual previo, usa `/mnt/@.broken/.snapshots-manual-antes`. Cuando todo funcione, borra `@.broken` con `btrfs subvolume delete`.
 
 ## Tests
 

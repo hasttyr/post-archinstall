@@ -78,14 +78,14 @@ _gpu_install() {
   for p in "$@"; do
     if _pkg_exists "$p"; then ok+=("$p"); else warn "El paquete $p no existe en los repos; se omite"; fi
   done
-  ((${#ok[@]})) && pkg_install "${ok[@]}"
-  return 0
+  ((${#ok[@]})) || return 0
+  pkg_install "${ok[@]}"
 }
 
 module_gpu() {
   local -a pkgs=() amd=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon)
   local -a intel=(mesa lib32-mesa vulkan-intel lib32-vulkan-intel intel-media-driver)
-  local nv=0 k
+  local nv=0
   case "$GPU" in
     amd) pkgs=("${amd[@]}") ;;
     intel) pkgs=("${intel[@]}") ;;
@@ -96,15 +96,16 @@ module_gpu() {
   esac
   log "Configurando drivers GPU..."
   if ((nv)); then
-    if [[ "$KERNELS" == linux ]]; then
+    # Prebuilt nvidia-open covers only the plain linux kernel; linux-lts (from base) needs dkms.
+    if [[ "$KERNELS" == linux ]] && ! _lts_expected; then
       pkgs+=(nvidia-open)
     else
-      pkgs+=(nvidia-open-dkms)
-      for k in $KERNELS; do pkgs+=("$k-headers"); done
+      # shellcheck disable=SC2207
+      pkgs+=(nvidia-open-dkms $(kernel_headers))
     fi
     pkgs+=(nvidia-utils lib32-nvidia-utils nvidia-settings)
   fi
-  _gpu_install "${pkgs[@]}"
+  _gpu_install "${pkgs[@]}" || return 1
 
   if ((nv)); then
     [[ "$(_nvidia_modeset)" == Y ]] || add_kernel_param nvidia_drm.modeset=1

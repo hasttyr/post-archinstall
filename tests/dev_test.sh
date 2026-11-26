@@ -10,13 +10,15 @@ _dev_setup() {
   sudo() { "$@"; }
   id() { echo "users wheel"; }
   _fnm_has_lts() { return 1; }
+  _is_subvolume() { return 1; }
+  _has_yay() { return 0; }
 }
 _dev_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
 
 test_vscode_font_new_file() {
   d=$(mktemp -d); DRY_RUN=0; set_vscode_font "$d/s.json" 2> /dev/null
-  assert_eq "'Agave Nerd Font'" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
-  assert_eq "'Agave Nerd Font'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
+  assert_eq "'Agave Nerd Font Mono'" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
+  assert_eq "'Agave Nerd Font Mono'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
 }
 test_vscode_font_creates_dir() {
   d=$(mktemp -d); DRY_RUN=0; set_vscode_font "$d/a/b/s.json" 2> /dev/null
@@ -26,7 +28,7 @@ test_vscode_font_keeps_user_value() {
   d=$(mktemp -d); echo '{"editor.fontFamily":"Fira"}' > "$d/s.json"; DRY_RUN=0
   set_vscode_font "$d/s.json" 2> /dev/null
   assert_eq "Fira" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
-  assert_eq "'Agave Nerd Font'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
+  assert_eq "'Agave Nerd Font Mono'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
   [[ -f "$d/s.json.bak" ]] || fail "no .bak"
 }
 test_vscode_font_jsonc_untouched() {
@@ -83,4 +85,16 @@ test_dev_zshrc_block() {
 test_dev_no_php() {
   _dev_setup; _dev_run module_dev
   assert_not_contains "$out" " php"; assert_not_contains "$out" "composer"
+}
+test_dev_docker_already_subvolume_no_note() {
+  _dev_setup; mkdir -p "$ROOT/var/lib/docker"; _is_subvolume() { return 0; }; _dev_run module_dev
+  assert_not_contains "$out" "subvolume create"
+  assert_not_contains "${NOTES[*]}" "directorio normal"
+}
+test_dev_docker_prep_failure_stops() {
+  _dev_setup; DRY_RUN=0; : > "$ROOT/calls"
+  run() { echo "$*" >> "$ROOT/calls"; [[ "$*" != *"subvolume create"* ]]; }
+  pkg_install() { echo "pkg $*" >> "$ROOT/calls"; }
+  module_dev > /dev/null 2>&1 && fail "expected non-zero return"
+  assert_not_contains "$(cat "$ROOT/calls")" "pkg docker"
 }

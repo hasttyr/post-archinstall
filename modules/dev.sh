@@ -1,10 +1,12 @@
 # Dev module: Docker (for Sail), CLI tools, Node via fnm, Python via uv, VS Code.
 # Sourced by install.sh; entry point is module_dev.
 
-_VSCODE_FONT="'Agave Nerd Font'"
+_VSCODE_FONT="'Agave Nerd Font Mono'"
 
 # State queries (test seams).
 _fnm_has_lts() { fnm list 2> /dev/null | grep -qi lts; }
+# A btrfs subvolume root always has inode 256.
+_is_subvolume() { [[ "$(stat -c %i "$1" 2> /dev/null)" == 256 ]]; }
 
 # set_vscode_font <settings.json>: set the font keys only when absent.
 set_vscode_font() {
@@ -40,6 +42,7 @@ _dev_docker_prep() {
   local d="$ROOT/var/lib/docker"
   [[ "$FS" == btrfs ]] || return 0
   if [[ -e "$d" ]]; then
+    _is_subvolume "$d" && return 0
     note "/var/lib/docker ya existe como directorio normal: sus datos quedan dentro de los snapshots"
   else
     run $SUDO btrfs subvolume create "$d"
@@ -66,7 +69,7 @@ _dev_fnm_shell() {
 
 module_dev() {
   log "Configurando entorno de desarrollo..."
-  _dev_docker_prep
+  _dev_docker_prep || return 1
   pkg_install docker docker-compose docker-buildx git github-cli ripgrep jq fd fzf bat eza fnm uv
   _dev_docker_config
 

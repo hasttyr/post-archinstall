@@ -186,3 +186,24 @@ test_kernel_param_empty_awk_no_write() {
   [[ ! -e "$ROOT/etc/default/grub.bak" ]] || fail "unexpected write"
   assert_eq 0 "$(wc -l < "$ROOT/calls")"
 }
+test_gpu_nvidia_linux_with_base_uses_dkms() {
+  _gpu_setup; GPU=nvidia KERNELS=linux MODULES="base gpu"
+  out=$(module_gpu 2>&1)
+  assert_contains "$out" "nvidia-open-dkms"
+  assert_contains "$out" "linux-headers"
+  assert_contains "$out" "linux-lts-headers"
+}
+test_gpu_nvidia_linux_with_lts_installed_uses_dkms() {
+  _gpu_setup; GPU=nvidia KERNELS=linux MODULES="gpu"; PACMAN_INSTALLED_CMD="echo linux-lts"
+  out=$(module_gpu 2>&1)
+  assert_contains "$out" "nvidia-open-dkms"
+  assert_contains "$out" "linux-lts-headers"
+}
+test_gpu_install_failure_stops_module() {
+  _gpu_setup; GPU=nvidia; DRY_RUN=0
+  pkg_install() { return 1; }
+  add_kernel_param() { echo "PARAM $1"; }
+  out=$(module_gpu 2>&1) && fail "expected non-zero return"
+  assert_not_contains "$out" "PARAM"
+  assert_not_contains "$out" "nvidia-suspend"
+}

@@ -6,6 +6,7 @@ LOG_FILE="${LOG_FILE:-}"
 PACMAN_INSTALLED_CMD="${PACMAN_INSTALLED_CMD:-pacman -Qq}"
 SUDO="${SUDO-sudo}"
 NOTES=()
+FAILED_CMD=""
 
 log()  { _emit "$*"; }
 warn() { _emit "WARN: $*"; }
@@ -25,13 +26,19 @@ print_notes() {
 }
 
 # run <cmd...>: log and execute; with DRY_RUN=1 only print it.
+# On failure records the command in FAILED_CMD (checked by install.sh) and returns its rc.
 run() {
+  local rc
   log "+ $*"
   if [[ "$DRY_RUN" == 1 ]]; then
     echo "DRY: $*"
     return 0
   fi
-  "$@"
+  "$@" && return 0
+  rc=$?
+  FAILED_CMD="$*"
+  warn "Falló: $*"
+  return "$rc"
 }
 
 is_installed() {
@@ -49,8 +56,29 @@ _install_missing() {
   run "${cmd[@]}" "${todo[@]}"
 }
 
+# State query (test seam).
+_has_yay() { command -v yay > /dev/null 2>&1; }
+
 pkg_install() { _install_missing $SUDO pacman -S --needed --noconfirm -- "$@"; }
-aur_install() { _install_missing yay -S --needed --noconfirm -- "$@"; }
+aur_install() {
+  if [[ "$DRY_RUN" != 1 ]] && ! _has_yay; then
+    FAILED_CMD="yay -S $*"
+    warn "yay no está instalado: ejecuta primero el módulo base"
+    return 1
+  fi
+  _install_missing yay -S --needed --noconfirm -- "$@"
+}
+
+# _lts_expected: linux-lts is installed or will be (base module selected).
+_lts_expected() { [[ " ${MODULES-} " == *" base "* ]] || is_installed linux-lts; }
+
+# kernel_headers: print the header packages for KERNELS, plus linux-lts when expected.
+kernel_headers() {
+  local k out=()
+  for k in ${KERNELS-}; do out+=("$k-headers"); done
+  [[ " ${KERNELS-} " != *" linux-lts "* ]] && _lts_expected && out+=(linux-lts-headers)
+  printf '%s' "${out[*]}"
+}
 
 # _priv <sudo|""> <cmd...>: run cmd, through $SUDO when the first arg is "sudo".
 _priv() {
@@ -70,7 +98,10 @@ _store() {
   if _priv "$s" test -e "$path" && ! _priv "$s" test -e "$path.bak"; then
     _priv "$s" cp -p "$path" "$path.bak"
   fi
-  printf '%s\n' "$content" | _priv "$s" tee "$path" > /dev/null
+  printf '%s\n' "$content" | _priv "$s" tee "$path" > /dev/null && return 0
+  FAILED_CMD="write $path"
+  warn "Falló: write $path"
+  return 1
 }
 
 # _current <path> <sudo|"">: print the file (nothing if absent); fail if unreadable.

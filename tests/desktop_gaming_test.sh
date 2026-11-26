@@ -16,6 +16,7 @@ _dg_setup() {
   _mutter_keys() { echo "experimental-features"; }
   _mutter_features() { echo "@as []"; }
   _user_unit_active() { return 0; }
+  _has_yay() { return 0; }
 }
 # Run the module with output (stdout+stderr) in $out and NOTES kept in this shell.
 _dg_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
@@ -109,4 +110,10 @@ test_gaming_pipewire() {
   _user_unit_active() { [[ $1 != wireplumber ]]; }; _dg_run module_gaming
   assert_contains "$out" "wireplumber"; assert_contains "$out" "systemctl --user enable --now wireplumber"
   assert_not_contains "$out" "enable --now pipewire-pulse"
+}
+test_gaming_headers_before_xpadneo() {
+  _dg_setup; _dg_run module_gaming
+  [[ "$out" == *"linux-zen-headers"*"xpadneo-dkms"* ]] || fail "headers must precede xpadneo-dkms"
+  MODULES="base gaming"; _dg_run module_gaming
+  [[ "$out" == *"linux-lts-headers"*"xpadneo-dkms"* ]] || fail "lts headers must precede xpadneo-dkms"
 }

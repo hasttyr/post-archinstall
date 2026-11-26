@@ -6,7 +6,6 @@ _ufw_active() {
   local -a s=(); [[ -n "$SUDO" ]] && s=($SUDO -n)
   "${s[@]}" ufw status 2> /dev/null | grep -q '^Status: active'
 }
-_has_yay() { command -v yay > /dev/null 2>&1; }
 
 # Uncomment Color, ParallelDownloads and [multilib]. Returns 0 only if it changed something.
 _base_pacman_conf() {
@@ -41,6 +40,22 @@ _base_yay() {
   run bash -c 'cd "$1" && makepkg -si --noconfirm' _ "$tmp/yay-bin"
 }
 
+# On UKI systems (/etc/kernel/cmdline) mkinitcpio's default linux-lts preset builds no UKI,
+# so systemd-boot would not list it. Derive the preset from an installed kernel's UKI preset.
+_base_lts_preset() {
+  local d="$ROOT/etc/mkinitcpio.d" k cur
+  _priv sudo test -e "$ROOT/etc/kernel/cmdline" || return 0
+  _priv sudo test -e "$d/linux-lts.preset" && return 0
+  for k in $KERNELS; do
+    [[ "$k" == linux-lts ]] && continue
+    cur=$(_current "$d/$k.preset" sudo) || continue
+    grep -q '^default_uki=' <<< "$cur" || continue
+    write_file "$d/linux-lts.preset" "${cur//"$k"/linux-lts}" sudo
+    return
+  done
+  return 0
+}
+
 module_base() {
   log "Configurando sistema base..."
   _base_pacman_conf
@@ -60,6 +75,7 @@ compression-algorithm = zstd" sudo
   enable_service systemd-oomd.service
   enable_service systemd-timesyncd.service
 
+  _base_lts_preset || return 1
   pkg_install linux-lts linux-lts-headers
   note "Kernel de respaldo: elige linux-lts en el menú de arranque si algo falla"
 
@@ -68,6 +84,7 @@ compression-algorithm = zstd" sudo
     run $SUDO ufw default deny incoming
     run $SUDO ufw default allow outgoing
     run $SUDO ufw --force enable
+    note "ufw bloquea Steam Remote Play y las transferencias LAN de Steam (puertos 27031-27036); ábrelos con ufw si los usas"
   fi
   enable_service ufw.service
 

@@ -49,6 +49,8 @@ module_gaming() {
   elif _group_exists gamemode; then
     add_group gamemode
   fi
+  # shellcheck disable=SC2046
+  pkg_install $(kernel_headers)
   aur_install protonup-qt xpadneo-dkms
   if _pkg_exists steam-devices; then pkg_install steam-devices; fi
 

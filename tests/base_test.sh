@@ -125,3 +125,54 @@ test_snapshots_not_btrfs() {
   _mod_setup; FS=ext4
   out=$(module_snapshots 2>&1); assert_not_contains "$out" "DRY:"
 }
+_uki_root() {
+  mkdir -p "$ROOT/etc/kernel" "$ROOT/etc/mkinitcpio.d"
+  echo "root=UUID=1 rw rootflags=subvol=@" > "$ROOT/etc/kernel/cmdline"
+  cp tests/fixtures/mkinitcpio/linux-zen.preset "$ROOT/etc/mkinitcpio.d/linux-zen.preset"
+}
+test_base_lts_uki_preset_written() {
+  _mod_setup; _uki_root; DRY_RUN=0 SUDO=""
+  _base_lts_preset > /dev/null 2>&1
+  p=$(cat "$ROOT/etc/mkinitcpio.d/linux-lts.preset") || fail "lts preset not written"
+  assert_contains "$p" 'default_uki="/boot/EFI/Linux/arch-linux-lts.efi"'
+  assert_contains "$p" 'ALL_kver="/boot/vmlinuz-linux-lts"'
+  assert_contains "$p" 'fallback_uki="/boot/EFI/Linux/arch-linux-lts-fallback.efi"'
+  assert_not_contains "$p" "linux-zen"
+}
+test_base_lts_uki_preset_before_install() {
+  _mod_setup; _uki_root
+  out=$(module_base 2>&1)
+  [[ "$out" == *"DRY: write $ROOT/etc/mkinitcpio.d/linux-lts.preset"*"linux-lts linux-lts-headers"* ]] \
+    || fail "preset must be written before installing linux-lts"
+}
+test_base_lts_preset_no_cmdline() {
+  _mod_setup; _uki_root; rm "$ROOT/etc/kernel/cmdline"; DRY_RUN=0 SUDO=""
+  _base_lts_preset > /dev/null 2>&1
+  [[ ! -e "$ROOT/etc/mkinitcpio.d/linux-lts.preset" ]] || fail "preset written without cmdline"
+}
+test_base_lts_preset_existing_untouched() {
+  _mod_setup; _uki_root; DRY_RUN=0 SUDO=""
+  echo "mine" > "$ROOT/etc/mkinitcpio.d/linux-lts.preset"
+  _base_lts_preset > /dev/null 2>&1
+  assert_eq "mine" "$(cat "$ROOT/etc/mkinitcpio.d/linux-lts.preset")"
+}
+test_base_ufw_note_steam_ports() {
+  _mod_setup; NOTES=()
+  module_base > "$ROOT/out" 2>&1
+  assert_contains "${NOTES[*]}" "27031-27036"
+}
+test_snapshots_sdboot_note_points_to_readme() {
+  _mod_setup; BOOTLOADER=systemd-boot; NOTES=()
+  module_snapshots > "$ROOT/out" 2>&1
+  assert_contains "${NOTES[*]}" "README"
+  assert_not_contains "${NOTES[*]}" "snapper rollback"
+  assert_not_contains "${NOTES[*]}" "menú del cargador"
+}
+test_snapshots_set_config_failure_stops() {
+  _mod_setup; mkdir -p "$ROOT/etc/snapper/configs"; : > "$ROOT/etc/snapper/configs/root"
+  DRY_RUN=0 SUDO=""; : > "$ROOT/calls"
+  run() { echo "$*" >> "$ROOT/calls"; [[ "$*" != *set-config* ]]; }
+  pkg_install() { :; }; enable_service() { echo "enable $*" >> "$ROOT/calls"; }
+  module_snapshots > /dev/null 2>&1 && fail "expected non-zero return"
+  assert_not_contains "$(cat "$ROOT/calls")" "enable"
+}

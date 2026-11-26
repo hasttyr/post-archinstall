@@ -1,7 +1,7 @@
 # Shell module. Sourced by install.sh; entry point is module_shell.
 
 _SHELL_FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)"
-_SHELL_FONT="Agave Nerd Font 12"
+_SHELL_FONT="Agave Nerd Font Mono 12"
 
 # State queries (test seams).
 _login_shell() { getent passwd "${USER:-$(id -un)}" | cut -d: -f7; }
@@ -42,8 +42,8 @@ module_shell() {
 
   local zshrc="$HOME/.zshrc"
   if [[ -f "$zshrc" ]] && grep -q 'oh-my-zsh\.sh' "$zshrc"; then
-    warn "Tu ~/.zshrc carga oh-my-zsh; el bloque gestionado lo reemplaza"
-    note "Elimina las líneas de oh-my-zsh de ~/.zshrc para un arranque más rápido (no se tocan automáticamente)"
+    warn "Tu ~/.zshrc carga oh-my-zsh: seguirá cargándose junto al bloque gestionado (compinit duplicado, arranque más lento)"
+    note "Elimina las líneas de oh-my-zsh de ~/.zshrc: se carga junto al bloque gestionado y lo ralentiza (no se tocan automáticamente)"
   fi
   write_block "$zshrc" "$(cat "$_SHELL_FILES_DIR/zshrc-block.zsh")"
 

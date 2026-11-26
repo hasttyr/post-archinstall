@@ -63,3 +63,27 @@ test_only_rejects_unknown_module() {
   source install.sh; out=$(parse_args --only base,foo 2>&1) && fail "expected failure"
   assert_contains "$out" "Módulo desconocido: foo"
 }
+test_run_modules_failed_step_dies_and_stops() {
+  source install.sh; MODULES_DIR=$(mktemp -d); DRY_RUN=0
+  echo 'module_base() { run false; return 0; }' > "$MODULES_DIR/base.sh"
+  echo 'module_dev() { echo ran-dev; }' > "$MODULES_DIR/dev.sh"
+  out=$(run_modules "base dev" 2>&1) && fail "expected failure"
+  assert_contains "$out" "Falló el módulo base: false"
+  assert_not_contains "$out" "ran-dev"
+  rm -rf "$MODULES_DIR"
+}
+test_run_modules_nonzero_return_dies() {
+  source install.sh; MODULES_DIR=$(mktemp -d)
+  echo 'module_base() { return 3; }' > "$MODULES_DIR/base.sh"
+  echo 'module_dev() { echo ran-dev; }' > "$MODULES_DIR/dev.sh"
+  out=$(run_modules "base dev" 2>&1) && fail "expected failure"
+  assert_contains "$out" "Falló el módulo base"
+  assert_not_contains "$out" "ran-dev"
+  rm -rf "$MODULES_DIR"
+}
+test_save_conf_dry_run_writes_nothing() {
+  source install.sh; DRY_RUN=1; d=$(mktemp -d)
+  out=$(save_conf "$d/hosts/h.conf" 2>&1)
+  assert_contains "$out" "DRY: write $d/hosts/h.conf"
+  [[ ! -e "$d/hosts" ]] || fail "dry run created hosts dir"
+}

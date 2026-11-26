@@ -39,16 +39,16 @@ test_shell_chsh_only_when_needed() {
 }
 test_shell_font_console_only() {
   _sh_setup; module_shell
-  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.desktop.interface monospace-font-name Agave Nerd Font 12"
+  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.desktop.interface monospace-font-name Agave Nerd Font Mono 12"
   assert_not_contains "$(cat "$CALLS")" "Ptyxis"
   assert_not_contains "$(cat "$CALLS")" "Legacy.Profile"
 }
 test_shell_font_ptyxis_and_gnome_terminal() {
   _sh_setup; PACMAN_INSTALLED_CMD="printf 'ptyxis\ngnome-terminal\n'"; module_shell
   assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.Ptyxis use-system-font false"
-  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.Ptyxis font-name Agave Nerd Font 12"
+  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.Ptyxis font-name Agave Nerd Font Mono 12"
   assert_contains "$(cat "$CALLS")" "profiles:/:abc/ use-system-font false"
-  assert_contains "$(cat "$CALLS")" "profiles:/:abc/ font Agave Nerd Font 12"
+  assert_contains "$(cat "$CALLS")" "profiles:/:abc/ font Agave Nerd Font Mono 12"
 }
 test_shell_oh_my_zsh_warning() {
   _sh_setup; printf 'source $ZSH/oh-my-zsh.sh\nplugins=(git)\n' > "$HOME/.zshrc"
@@ -61,4 +61,17 @@ test_shell_dry_run_writes_nothing() {
   _sh_setup; DRY_RUN=1; out=$(module_shell 2>&1)
   assert_contains "$out" "DRY: chsh -s /usr/bin/zsh"
   [[ ! -e "$HOME/.zshrc" ]] || fail "wrote zshrc"
+}
+test_shell_block_app_mode_arrows() {
+  b=$(cat files/zshrc-block.zsh)
+  assert_contains "$b" "bindkey '^[OA' history-substring-search-up"
+  assert_contains "$b" "bindkey '^[OB' history-substring-search-down"
+  assert_contains "$b" '[[ -n ${terminfo[kcuu1]} ]] && bindkey "${terminfo[kcuu1]}" history-substring-search-up'
+  assert_contains "$b" '[[ -n ${terminfo[kcud1]} ]] && bindkey "${terminfo[kcud1]}" history-substring-search-down'
+}
+test_shell_oh_my_zsh_wording() {
+  _sh_setup; printf 'source $ZSH/oh-my-zsh.sh\n' > "$HOME/.zshrc"
+  out=$(module_shell 2>&1)
+  assert_not_contains "$out" "reemplaza"
+  assert_contains "$out" "compinit"
 }

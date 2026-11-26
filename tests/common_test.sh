@@ -109,3 +109,35 @@ test_enable_service_no_start() {
   systemctl() { return 0; }
   assert_eq "" "$(enable_service foo.service --no-start 2>/dev/null)"
 }
+test_run_failure_records_command() {
+  DRY_RUN=0; LOG_FILE=$(mktemp); FAILED_CMD=""
+  run false 2> /dev/null; rc=$?
+  assert_eq 1 "$rc"
+  assert_eq "false" "$FAILED_CMD"
+  assert_contains "$(cat "$LOG_FILE")" "Falló: false"
+}
+test_store_failure_records_command() {
+  DRY_RUN=0; FAILED_CMD=""; d=$(mktemp -d)
+  write_file "$d/missing/dir/f" "x" 2> /dev/null && fail "expected failure"
+  assert_contains "$FAILED_CMD" "write $d/missing/dir/f"
+}
+test_aur_install_without_yay_fails() {
+  DRY_RUN=0; PACMAN_INSTALLED_CMD="printf ''"; FAILED_CMD=""
+  _has_yay() { return 1; }
+  yay() { echo "YAY CALLED"; }
+  out=$(aur_install foo 2>&1) && fail "expected failure"
+  assert_contains "$out" "yay no está instalado: ejecuta primero el módulo base"
+  assert_not_contains "$out" "YAY CALLED"
+  DRY_RUN=1
+  assert_eq "DRY: yay -S --needed --noconfirm foo" "$(aur_install foo 2> /dev/null)"
+}
+test_kernel_headers() {
+  PACMAN_INSTALLED_CMD="printf ''"; KERNELS="linux-zen"; MODULES="gpu"
+  assert_eq "linux-zen-headers" "$(kernel_headers)"
+  MODULES="base gpu"
+  assert_eq "linux-zen-headers linux-lts-headers" "$(kernel_headers)"
+  MODULES="gpu"; PACMAN_INSTALLED_CMD="echo linux-lts"
+  assert_eq "linux-zen-headers linux-lts-headers" "$(kernel_headers)"
+  KERNELS="linux-zen linux-lts"
+  assert_eq "linux-zen-headers linux-lts-headers" "$(kernel_headers)"
+}

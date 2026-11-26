@@ -73,6 +73,10 @@ defaults_from_detection() {
 
 save_conf() {
   local k
+  if [[ "$DRY_RUN" == 1 ]]; then
+    echo "DRY: write $1"
+    return 0
+  fi
   mkdir -p "$(dirname "$1")"
   for k in "${CONF_KEYS[@]}"; do printf '%s="%s"\n' "$k" "${!k-}"; done > "$1"
 }
@@ -127,15 +131,18 @@ Módulos: $MODULES
 }
 
 # run_modules <list>: run the listed modules in ALL_MODULES order.
+# Dies at the first module that returns non-zero or records a failed step (FAILED_CMD).
 run_modules() {
-  local m want=" $1 "
+  local m rc want=" $1 "
   for m in "${ALL_MODULES[@]}"; do
     [[ $want == *" $m "* ]] || continue
     [[ -f "$MODULES_DIR/$m.sh" ]] || die "Falló el módulo $m (no existe $MODULES_DIR/$m.sh)"
     # shellcheck disable=SC1090
     source "$MODULES_DIR/$m.sh"
     log "== Módulo $m =="
-    "module_$m" || die "Falló el módulo $m"
+    FAILED_CMD=""
+    "module_$m" && rc=0 || rc=$?
+    [[ $rc == 0 && -z "$FAILED_CMD" ]] || die "Falló el módulo $m${FAILED_CMD:+: $FAILED_CMD}"
   done
 }
 
@@ -164,7 +171,7 @@ main() {
   if ((interactive)); then
     show_menu
     save_conf "$conf"
-    log "Configuración guardada en $conf"
+    [[ "$DRY_RUN" == 1 ]] || log "Configuración guardada en $conf"
   fi
   [[ -n $ONLY ]] && MODULES=$ONLY
 
