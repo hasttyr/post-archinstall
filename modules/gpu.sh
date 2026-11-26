@@ -3,10 +3,6 @@
 # State queries (test seams).
 _pkg_exists() { pacman -Si "$1" > /dev/null 2>&1; }
 _nvidia_modeset() { cat "$ROOT/sys/module/nvidia_drm/parameters/modeset" 2> /dev/null; }
-_loader_entries() {
-  local -a s=(); [[ -n "$SUDO" ]] && s=($SUDO -n)
-  "${s[@]}" find "$ROOT/boot/loader/entries" -maxdepth 1 -name '*.conf' 2> /dev/null
-}
 
 # _has_token <line> <token>: whole-word match.
 _has_token() { [[ " $1 " == *" $2 "* ]]; }

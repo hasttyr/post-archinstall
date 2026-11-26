@@ -176,3 +176,39 @@ test_snapshots_set_config_failure_stops() {
   module_snapshots > /dev/null 2>&1 && fail "expected non-zero return"
   assert_not_contains "$(cat "$ROOT/calls")" "enable"
 }
+_sdboot_root() {
+  BOOTLOADER=systemd-boot KERNELS=linux; DRY_RUN=0 SUDO=""
+  mkdir -p "$ROOT/boot/loader/entries"
+  printf 'title Arch Linux (linux)\nlinux /vmlinuz-linux\ninitrd /amd-ucode.img\ninitrd /initramfs-linux.img\noptions root=UUID=1 rw rootflags=subvol=@\n' \
+    > "$ROOT/boot/loader/entries/2026_linux.conf"
+  printf 'title Arch Linux (linux-fallback)\nlinux /vmlinuz-linux\ninitrd /initramfs-linux-fallback.img\noptions root=UUID=1 rw\n' \
+    > "$ROOT/boot/loader/entries/2026_linux-fallback.conf"
+}
+test_base_lts_loader_entry_written() {
+  _mod_setup; _sdboot_root
+  _base_lts_entry > /dev/null 2>&1
+  e=$(cat "$ROOT/boot/loader/entries/linux-lts.conf") || fail "lts entry not written"
+  assert_contains "$e" "title Arch Linux (linux-lts)"
+  assert_contains "$e" "linux /vmlinuz-linux-lts"
+  assert_contains "$e" "initrd /amd-ucode.img"
+  assert_contains "$e" "initrd /initramfs-linux-lts.img"
+  assert_contains "$e" "options root=UUID=1 rw rootflags=subvol=@"
+  assert_not_contains "$e" "fallback"
+}
+test_base_lts_loader_entry_skipped_when_present() {
+  _mod_setup; _sdboot_root
+  printf 'linux /vmlinuz-linux-lts\n' > "$ROOT/boot/loader/entries/2026_linux-lts.conf"
+  _base_lts_entry > /dev/null 2>&1
+  [[ ! -e "$ROOT/boot/loader/entries/linux-lts.conf" ]] || fail "must not duplicate an existing lts entry"
+}
+test_base_lts_loader_entry_skipped_on_uki() {
+  _mod_setup; _sdboot_root; mkdir -p "$ROOT/etc/kernel"; echo "root=UUID=1" > "$ROOT/etc/kernel/cmdline"
+  _base_lts_entry > /dev/null 2>&1
+  [[ ! -e "$ROOT/boot/loader/entries/linux-lts.conf" ]] || fail "UKI systems need no loader entry"
+}
+test_base_grub_regen_after_lts() {
+  _mod_setup
+  out=$(module_base 2>&1)
+  [[ "$out" == *"linux-lts linux-lts-headers"*"grub-mkconfig -o /boot/grub/grub.cfg"* ]] \
+    || fail "grub.cfg must be regenerated after installing linux-lts"
+}

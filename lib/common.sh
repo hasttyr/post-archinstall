@@ -59,6 +59,12 @@ _install_missing() {
 # State query (test seam).
 _has_yay() { command -v yay > /dev/null 2>&1; }
 
+# State query (test seam): systemd-boot loader entry files.
+_loader_entries() {
+  local -a s=(); [[ -n "$SUDO" ]] && s=($SUDO -n)
+  "${s[@]}" find "$ROOT/boot/loader/entries" -maxdepth 1 -name '*.conf' 2> /dev/null
+}
+
 pkg_install() { _install_missing $SUDO pacman -S --needed --noconfirm -- "$@"; }
 aur_install() {
   if [[ "$DRY_RUN" != 1 ]] && ! _has_yay; then

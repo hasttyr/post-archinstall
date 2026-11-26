@@ -56,6 +56,31 @@ _base_lts_preset() {
   return 0
 }
 
+# systemd-boot with plain loader entries (archinstall default): linux-lts gets no entry
+# on its own, so derive one from an installed kernel's non-fallback entry.
+_base_lts_entry() {
+  local dst="$ROOT/boot/loader/entries/linux-lts.conf" f cur k
+  [[ "$BOOTLOADER" == systemd-boot ]] || return 0
+  _priv sudo test -e "$ROOT/etc/kernel/cmdline" && return 0
+  local -a files=()
+  mapfile -t files < <(_loader_entries)
+  for f in "${files[@]}"; do
+    cur=$(_current "$f" sudo) || continue
+    grep -Eq '^linux[[:space:]]+/vmlinuz-linux-lts[[:space:]]*$' <<< "$cur" && return 0
+  done
+  for f in "${files[@]}"; do
+    cur=$(_current "$f" sudo) || continue
+    for k in $KERNELS; do
+      [[ "$k" == linux-lts ]] && continue
+      grep -Eq "^linux[[:space:]]+/vmlinuz-$k[[:space:]]*\$" <<< "$cur" || continue
+      grep -q "/initramfs-$k\.img" <<< "$cur" || continue
+      write_file "$dst" "$(sed -E "s|/vmlinuz-$k[[:space:]]*\$|/vmlinuz-linux-lts|; s|/initramfs-$k\.img|/initramfs-linux-lts.img|; s|\($k\)|(linux-lts)|" <<< "$cur")" sudo
+      return
+    done
+  done
+  return 0
+}
+
 module_base() {
   log "Configurando sistema base..."
   _base_pacman_conf
@@ -76,7 +101,11 @@ compression-algorithm = zstd" sudo
   enable_service systemd-timesyncd.service
 
   _base_lts_preset || return 1
-  pkg_install linux-lts linux-lts-headers
+  local had_lts=0
+  is_installed linux-lts && had_lts=1
+  pkg_install linux-lts linux-lts-headers || return 1
+  _base_lts_entry || return 1
+  [[ $had_lts == 0 && "$BOOTLOADER" == grub ]] && run $SUDO grub-mkconfig -o /boot/grub/grub.cfg
   note "Kernel de respaldo: elige linux-lts en el menú de arranque si algo falla"
 
   pkg_install ufw

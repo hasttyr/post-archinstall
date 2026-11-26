@@ -50,7 +50,8 @@ preflight() {
   [[ ${PREFLIGHT_UID:-$EUID} -ne 0 ]] || die "No ejecutes este script como root (yay lo rechaza); usa un usuario normal con sudo"
   [[ -f /etc/arch-release ]] || die "Este script solo funciona en Arch Linux"
   [[ ${SKIP_SUDO_CHECK:-0} == 1 ]] || sudo -v || die "Se necesita sudo"
-  command -v whiptail > /dev/null || pkg_install libnewt
+  # Needed by the menu and GPU detection; installed even in dry-run (pciutils is not in base).
+  DRY_RUN=0 pkg_install libnewt pciutils || die "No se pudieron instalar libnewt y pciutils"
 }
 
 defaults_from_detection() {

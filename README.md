@@ -20,6 +20,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - Arch Linux ya instalado.
 - Un usuario normal con `sudo`. No ejecutes el script como root.
 - Conexión a internet.
+- Ejecútalo desde una terminal dentro de la sesión de GNOME (no desde una TTY): las fuentes y el VRR se aplican con `gsettings`.
 
 ## Uso
 
