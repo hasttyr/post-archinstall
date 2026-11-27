@@ -6,11 +6,11 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 
 ## Qué hace
 
-- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo y yay.
+- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo, páginas de manual (`man`) y yay. Si `sbctl` ya tiene claves, firma el gestor de arranque y los kernels (nunca binarios de Windows); el registro de claves en el firmware sigue siendo manual.
 - **snapshots**: snapper + snap-pac sobre btrfs (solo si `/` es btrfs).
-- **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos).
+- **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos). Con NVIDIA sola, también la aceleración de vídeo (`libva-nvidia-driver`).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
-- **desktop**: fuentes (Roboto en la interfaz), códecs, portales, ajustes de GNOME (tocar para hacer clic, luz nocturna, botones a la izquierda, modo oscuro y acento), Firefox en español (según tu `LANG`; variantes sin paquete propio usan `es-mx`), Google Chrome y, opcionalmente, Brave, Bluetooth e impresión. Quita las apps de GNOME que no se usan: control parental, Software, Web, Evince, escritorio remoto y compartir, Orca, tour y ayuda, y apps de nicho (Mapas, Tiempo, Contactos, Calendario, Relojes, Música, Decibels, Snapshot, Escáner, Caracteres, Registros, Visor de fuentes). `flatpak` solo si no tienes apps Flatpak.
+- **desktop**: fuentes (Roboto en la interfaz), códecs, `.7z` y `.rar` (`7zip`, `unrar`), portales, ajustes de GNOME (tocar para hacer clic, luz nocturna, botones a la izquierda, modo oscuro y acento), Firefox en español (según tu `LANG`; variantes sin paquete propio usan `es-mx`), Google Chrome y, opcionalmente, Brave, Bluetooth e impresión. Quita las apps de GNOME que no se usan: control parental, Software, Web, Evince, escritorio remoto y compartir, Orca, tour y ayuda, y apps de nicho (Mapas, Tiempo, Contactos, Calendario, Relojes, Música, Decibels, Snapshot, Escáner, Caracteres, Registros, Visor de fuentes). `flatpak` solo si no tienes apps Flatpak.
 - **theme**: tema MacTahoe (GTK, iconos y cursor) con efecto cristal y el logo de Arch, más las extensiones User Themes, Dash to Dock y Blur my Shell. El color de acento se elige en el menú (`ACCENT`).
 - **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `Agave Nerd Font Mono 12` como fuente de la terminal y `nano` como editor (`EDITOR`).
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.

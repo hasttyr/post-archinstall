@@ -212,3 +212,33 @@ test_base_grub_regen_after_lts() {
   [[ "$out" == *"linux-lts linux-lts-headers"*"grub-mkconfig -o /boot/grub/grub.cfg"* ]] \
     || fail "grub.cfg must be regenerated after installing linux-lts"
 }
+test_base_man_pages() { _mod_setup; out=$(module_base 2>&1); assert_contains "$out" "man-db man-pages"; }
+_sb_root() {
+  mkdir -p "$ROOT/var/lib/sbctl/keys" "$ROOT/boot/EFI/Linux" "$ROOT/boot/EFI/systemd" "$ROOT/boot/EFI/BOOT" \
+    "$ROOT/boot/EFI/Microsoft/Boot" "$ROOT/boot/EFI/GRUB"
+  touch "$ROOT/boot/EFI/Linux/arch-linux-zen.efi" "$ROOT/boot/EFI/systemd/systemd-bootx64.efi" \
+    "$ROOT/boot/vmlinuz-linux-zen" "$ROOT/boot/EFI/Microsoft/Boot/bootmgfw.efi" "$ROOT/boot/EFI/GRUB/grubx64.efi"
+  echo "systemd-boot" > "$ROOT/boot/EFI/BOOT/BOOTX64.EFI"
+}
+test_base_secureboot_signs_with_keys() {
+  _mod_setup; _sb_enabled() { return 1; }; _sb_root; out=$(module_base 2>&1)
+  assert_contains "$out" "pacman -S --needed --noconfirm sbctl"
+  assert_contains "$out" "DRY: sudo sbctl sign -s $ROOT/boot/EFI/Linux/arch-linux-zen.efi"
+  assert_contains "$out" "DRY: sudo sbctl sign -s $ROOT/boot/EFI/systemd/systemd-bootx64.efi"
+  assert_contains "$out" "DRY: sudo sbctl sign -s $ROOT/boot/EFI/BOOT/BOOTX64.EFI"
+  assert_contains "$out" "DRY: sudo sbctl sign -s $ROOT/boot/vmlinuz-linux-zen"
+  assert_contains "$out" "DRY: sudo sbctl sign -s $ROOT/boot/EFI/GRUB/grubx64.efi"
+  assert_not_contains "$out" "Microsoft"
+}
+test_base_secureboot_foreign_fallback_skipped() {
+  _mod_setup; _sb_enabled() { return 1; }; _sb_root; echo "MS" > "$ROOT/boot/EFI/BOOT/BOOTX64.EFI"
+  out=$(module_base 2>&1); assert_not_contains "$out" "BOOTX64"
+}
+test_base_secureboot_nothing_without_keys() {
+  _mod_setup; _sb_enabled() { return 1; }; out=$(module_base 2>&1)
+  assert_not_contains "$out" "sbctl"
+}
+test_base_secureboot_enabled_without_keys_notes() {
+  _mod_setup; _sb_enabled() { return 0; }; module_base > /dev/null 2>&1
+  assert_contains "${NOTES[*]}" "sbctl"
+}

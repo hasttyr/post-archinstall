@@ -167,3 +167,4 @@ test_desktop_keeps_flatpak_with_apps() {
 test_desktop_nothing_to_remove() {
   _dg_setup; _flatpak_apps() { :; }; _dg_run module_desktop; assert_not_contains "$out" "pacman -R"
 }
+test_desktop_archives() { _dg_setup; _dg_run module_desktop; assert_contains "$out" "7zip unrar"; }

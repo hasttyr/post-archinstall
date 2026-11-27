@@ -85,7 +85,7 @@ module_gpu() {
   case "$GPU" in
     amd) pkgs=("${amd[@]}") ;;
     intel) pkgs=("${intel[@]}") ;;
-    nvidia) nv=1 ;;
+    nvidia) nv=1; pkgs=(libva-nvidia-driver) ;;
     hybrid-amd-nvidia) nv=1; pkgs=("${amd[@]}" nvidia-prime switcheroo-control) ;;
     hybrid-intel-nvidia) nv=1; pkgs=("${intel[@]}" nvidia-prime switcheroo-control) ;;
     *) warn "GPU desconocida; no se instala ningún driver"; return 0 ;;

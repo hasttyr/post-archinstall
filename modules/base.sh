@@ -81,12 +81,45 @@ _base_lts_entry() {
   return 0
 }
 
+# Secure Boot state (test seams).
+_sb_enabled() {
+  local v
+  v=$(od -An -t u1 -j4 -N1 "$ROOT"/sys/firmware/efi/efivars/SecureBoot-* 2> /dev/null) || return 1
+  [[ ${v// /} == 1 ]]
+}
+_sb_has_keys() { _priv sudo test -d "$ROOT/var/lib/sbctl/keys"; }
+# _sb_targets: our boot binaries on the ESP; never Windows' or another OS's.
+_sb_targets() {
+  local f
+  _priv sudo find "$ROOT/boot" -maxdepth 3 -type f \( -path "$ROOT/boot/EFI/Linux/*.efi" \
+    -o -path "$ROOT/boot/EFI/systemd/systemd-boot*.efi" -o -path "$ROOT/boot/EFI/*/grubx64.efi" \
+    -o -path "$ROOT/boot/vmlinuz-*" \) 2> /dev/null
+  f="$ROOT/boot/EFI/BOOT/BOOTX64.EFI"
+  # The fallback loader is signed only when it is systemd-boot's copy.
+  _priv sudo grep -qa systemd-boot "$f" 2> /dev/null && echo "$f"
+  return 0
+}
+
+# _base_secureboot: keep sbctl-signed boot files signed; enrolling keys stays manual (firmware setup mode).
+_base_secureboot() {
+  local f
+  if ! _sb_has_keys; then
+    _sb_enabled && note "Secure Boot está activo pero sbctl no tiene claves: pon el firmware en Setup Mode y ejecuta sudo sbctl create-keys && sudo sbctl enroll-keys -m"
+    return 0
+  fi
+  pkg_install sbctl || return 1
+  while IFS= read -r f; do
+    [[ -n "$f" ]] && run $SUDO sbctl sign -s "$f"
+  done < <(_sb_targets)
+  return 0
+}
+
 module_base() {
   log "Configurando sistema base..."
   _base_pacman_conf
   run $SUDO pacman -Syu --noconfirm
   [[ "$CPU" == intel || "$CPU" == amd ]] && pkg_install "${CPU}-ucode"
-  pkg_install reflector pacman-contrib zram-generator fwupd
+  pkg_install reflector pacman-contrib zram-generator fwupd man-db man-pages
 
   _reflector_conf
   enable_service reflector.timer
@@ -107,6 +140,7 @@ compression-algorithm = zstd" sudo
   _base_lts_entry || return 1
   [[ $had_lts == 0 && "$BOOTLOADER" == grub ]] && run $SUDO grub-mkconfig -o /boot/grub/grub.cfg
   note "Kernel de respaldo: elige linux-lts en el menú de arranque si algo falla"
+  _base_secureboot || return 1
 
   pkg_install ufw
   if ! _ufw_active; then

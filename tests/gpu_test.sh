@@ -207,3 +207,7 @@ test_gpu_install_failure_stops_module() {
   assert_not_contains "$out" "PARAM"
   assert_not_contains "$out" "nvidia-suspend"
 }
+test_gpu_nvidia_vaapi() {
+  _gpu_setup; GPU=nvidia; out=$(module_gpu 2>&1); assert_contains "$out" "libva-nvidia-driver"
+  GPU=hybrid-amd-nvidia; out=$(module_gpu 2>&1); assert_not_contains "$out" "libva-nvidia-driver"
+}
