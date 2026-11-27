@@ -114,3 +114,7 @@ test_accent_normalized_once() {
   source install.sh; ACCENT=teal; out=$(normalize_accent 2>&1; echo "A=$ACCENT")
   assert_contains "$out" "A=blue"; assert_eq 1 "$(grep -c 'no válido' <<< "$out")"
 }
+test_host_conf_example_keys() {
+  source install.sh; f=host.conf.example
+  for k in "${CONF_KEYS[@]}"; do grep -q "^$k=" "$f" || fail "missing $k"; done
+}

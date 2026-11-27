@@ -9,7 +9,6 @@ source "$INSTALL_DIR/lib/detect.sh"
 
 ALL_MODULES=(base snapshots gpu laptop desktop theme shell gaming dev)
 MODULES_DIR="$INSTALL_DIR/modules"
-HOSTS_DIR="$INSTALL_DIR/hosts"
 CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR)
 MENU=0
 ONLY=""
@@ -168,7 +167,7 @@ main() {
     trap 'kill $! 2> /dev/null' EXIT
   fi
 
-  local conf="$HOSTS_DIR/${HOSTNAME:-$(cat /etc/hostname)}.conf" interactive=0
+  local conf="$INSTALL_DIR/host.conf" interactive=0
   if [[ -f $conf ]]; then
     # shellcheck disable=SC1090
     source "$conf"

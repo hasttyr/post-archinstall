@@ -32,7 +32,7 @@ sudo btrfs subvolume snapshot / /.snapshots-manual-antes
 ```
 
 ```sh
-./install.sh              # menú si no hay hosts/<hostname>.conf; si existe, lo reutiliza
+./install.sh              # menú si no hay host.conf; si existe, lo reutiliza
 ./install.sh --menu       # muestra siempre el menú
 ./install.sh --dry-run    # muestra lo que haría, sin cambiar nada
 ./install.sh --only a,b   # ejecuta solo esos módulos, sin menú
@@ -41,15 +41,15 @@ sudo btrfs subvolume snapshot / /.snapshots-manual-antes
 
 Módulos válidos para `--only`: `base snapshots gpu laptop desktop theme shell gaming dev`.
 
-`--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada, tampoco `hosts/<hostname>.conf`.
+`--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada, tampoco `host.conf`.
 
 Si un paso falla, el script se detiene y muestra el módulo y el comando que falló (también queda en el log).
 
 ## Configuración por host
 
-La primera ejecución detecta el hardware (CPU, GPU, portátil, sistema de archivos, bootloader, cifrado, kernels) y muestra el menú. Al confirmar, guarda las respuestas en `hosts/<hostname>.conf`.
+La primera ejecución detecta el hardware (CPU, GPU, portátil, sistema de archivos, bootloader, cifrado, kernels) y muestra el menú. Al confirmar, guarda las respuestas en `host.conf`.
 
-- Ese fichero puede editarse a mano.
+- Ese fichero puede editarse a mano. No se sube a git (es de cada máquina); `host.conf.example` muestra el formato.
 - Las ejecuciones siguientes lo reutilizan sin preguntar. Usa `--menu` para cambiarlo.
 - `CLAUDE_SETUP_DIR`: ruta de tu repo `claude-setup` (por defecto `~/Proyectos/claude-setup`). Si no existe, VS Code se configura con la copia de `files/vscode/`. Para actualizar esa copia:
 
