@@ -75,3 +75,4 @@ test_shell_oh_my_zsh_wording() {
   assert_not_contains "$out" "reemplaza"
   assert_contains "$out" "compinit"
 }
+test_shell_block_editor_nano() { assert_contains "$(cat files/zshrc-block.zsh)" "export EDITOR=nano VISUAL=nano"; }

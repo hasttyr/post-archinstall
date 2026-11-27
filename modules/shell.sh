@@ -36,7 +36,7 @@ _shell_seed() {
 module_shell() {
   log "Configurando shell..."
   pkg_install zsh zsh-completions zsh-autosuggestions zsh-syntax-highlighting \
-    zsh-history-substring-search fzf zoxide starship eza bat fastfetch
+    zsh-history-substring-search fzf zoxide starship eza bat fastfetch nano
 
   [[ "$(_login_shell)" == /usr/bin/zsh ]] || run chsh -s /usr/bin/zsh
 

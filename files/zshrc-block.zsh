@@ -1,3 +1,6 @@
+# Terminal editor for sudoedit, systemctl edit and the like; git keeps core.editor (VS Code).
+export EDITOR=nano VISUAL=nano
+
 # History
 HISTFILE=~/.zsh_history HISTSIZE=50000 SAVEHIST=50000
 setopt SHARE_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS INC_APPEND_HISTORY
