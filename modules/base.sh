@@ -88,30 +88,24 @@ _sb_enabled() {
   [[ ${v// /} == 1 ]]
 }
 _sb_has_keys() { _priv sudo test -d "$ROOT/var/lib/sbctl/keys"; }
-# _sb_targets: our boot binaries on the ESP; never Windows' or another OS's.
-_sb_targets() {
-  local f
-  _priv sudo find "$ROOT/boot" -maxdepth 3 -type f \( -path "$ROOT/boot/EFI/Linux/*.efi" \
-    -o -path "$ROOT/boot/EFI/systemd/systemd-boot*.efi" -o -path "$ROOT/boot/EFI/*/grubx64.efi" \
-    -o -path "$ROOT/boot/vmlinuz-*" \) 2> /dev/null
-  f="$ROOT/boot/EFI/BOOT/BOOTX64.EFI"
-  # The fallback loader is signed only when it is systemd-boot's copy.
-  _priv sudo grep -qa systemd-boot "$f" 2> /dev/null && echo "$f"
-  return 0
-}
-
-# _base_secureboot: keep sbctl-signed boot files signed; enrolling keys stays manual (firmware setup mode).
+# _base_secureboot: with existing sbctl keys, sign only what comes from pacman-owned /usr sources,
+# never files already on the ESP. Enrolling keys stays manual (firmware setup mode).
 _base_secureboot() {
-  local f
+  local sdb=$ROOT/usr/lib/systemd/boot/efi/systemd-bootx64.efi
   if ! _sb_has_keys; then
     _sb_enabled && note "Secure Boot está activo pero sbctl no tiene claves: pon el firmware en Setup Mode y ejecuta sudo sbctl create-keys && sudo sbctl enroll-keys -m"
     return 0
   fi
   pkg_install sbctl || return 1
-  while IFS= read -r f; do
-    [[ -n "$f" ]] && run $SUDO sbctl sign -s "$f"
-  done < <(_sb_targets)
-  return 0
+  if [[ "$BOOTLOADER" == systemd-boot ]]; then
+    # bootctl prefers the .signed file; sbctl's pacman hook re-signs it on systemd updates.
+    run $SUDO sbctl sign -s -o "$sdb.signed" "$sdb" || return 1
+    run $SUDO bootctl install || return 1
+  else
+    note "Secure Boot con $BOOTLOADER: firma el gestor de arranque a mano (ver Arch Wiki, Unified Extensible Firmware Interface/Secure Boot); GRUB necesita grub-install con --disable-shim-lock"
+  fi
+  # Rebuilt from /usr; sbctl's mkinitcpio post hook signs each kernel and UKI.
+  run $SUDO mkinitcpio -P
 }
 
 module_base() {

@@ -6,7 +6,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 
 ## Qué hace
 
-- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo, páginas de manual (`man`) y yay. Si `sbctl` ya tiene claves, firma el gestor de arranque y los kernels (nunca binarios de Windows); el registro de claves en el firmware sigue siendo manual.
+- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo, páginas de manual (`man`) y yay. Si `sbctl` ya tiene claves, firma systemd-boot y los kernels a partir de los paquetes de `/usr` (nunca lo que ya hay en la partición EFI). Con GRUB o limine, y el registro de claves en el firmware, sigue siendo manual.
 - **snapshots**: snapper + snap-pac sobre btrfs (solo si `/` es btrfs).
 - **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos). Con NVIDIA sola, también la aceleración de vídeo (`libva-nvidia-driver`).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
