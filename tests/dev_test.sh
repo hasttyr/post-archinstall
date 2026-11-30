@@ -12,8 +12,6 @@ _dev_setup() {
   _fnm_has_lts() { return 1; }
   _is_subvolume() { return 1; }
   _has_yay() { return 0; }
-  _git_get() { return 1; }
-  _gh_logged_in() { return 1; }
   _vscode_installed_exts() { :; }
   CLAUDE_SETUP_DIR=/nonexistent
 }
@@ -60,7 +58,7 @@ test_dev_docker_subvolume_not_btrfs() {
 }
 test_dev_packages_and_config() {
   _dev_setup; _dev_run module_dev
-  assert_contains "$out" "docker docker-compose docker-buildx git github-cli ripgrep jq fd fzf bat eza fnm uv"
+  assert_contains "$out" "docker docker-compose docker-buildx ripgrep jq fd fzf bat eza fnm uv"
   assert_contains "$out" "DRY: write $ROOT/etc/docker/daemon.json"
   assert_contains "$out" "DRY: write $ROOT/etc/sysctl.d/80-dev.conf"
   assert_contains "$out" "systemctl enable --now docker.socket"
@@ -106,28 +104,6 @@ test_dev_vscode_oss_kept() {
   _dev_setup; PACMAN_INSTALLED_CMD="printf 'code\n'"; _dev_run module_dev
   assert_not_contains "$out" "visual-studio-code-bin"
   assert_contains "$out" "DRY: write $HOME/.config/Code - OSS/User/settings.json"
-}
-test_dev_git_defaults() {
-  _dev_setup; _dev_run module_dev
-  assert_contains "$out" "DRY: git config --global init.defaultBranch main"
-  assert_contains "$out" "DRY: git config --global core.editor code --wait"
-  assert_contains "$out" "dry-run: se pediría user.email"
-  assert_contains "${NOTES[*]}" "gh auth login"
-}
-test_dev_git_keeps_existing() {
-  _dev_setup; _git_get() { echo x; }; _gh_logged_in() { return 0; }; _dev_run module_dev
-  assert_not_contains "$out" "git config"
-  assert_not_contains "$out" "se pediría"
-  assert_not_contains "${NOTES[*]}" "gh auth"
-}
-test_dev_git_identity_prompted() {
-  _dev_setup; DRY_RUN=0; : > "$ROOT/calls"
-  git() { echo "git $*" >> "$ROOT/calls"; }
-  _git_ask() { [[ "$1" == Nombre* ]] && echo "Ana"; }
-  _dev_git > /dev/null 2>&1
-  assert_contains "$(cat "$ROOT/calls")" "git config --global user.name Ana"
-  assert_not_contains "$(cat "$ROOT/calls")" "user.email"
-  assert_contains "${NOTES[*]}" "git config --global user.email"
 }
 test_dev_vscode_src_prefers_claude_setup() {
   _dev_setup; CLAUDE_SETUP_DIR=$(mktemp -d); mkdir -p "$CLAUDE_SETUP_DIR/config/vscode"
@@ -182,14 +158,4 @@ test_dev_vscode_skipped_without_code() {
   _dev_setup; DRY_RUN=0; _has_code() { return 1; }; code() { echo CALLED; }
   out=$(_dev_vscode_all "$HOME/s.json" 2>&1)
   assert_not_contains "$out" "CALLED"; assert_eq 1 "$(grep -c WARN <<< "$out")"
-}
-test_dev_git_identity_trimmed_and_validated() {
-  _dev_setup; DRY_RUN=0; : > "$ROOT/calls"
-  git() { echo "git $*" >> "$ROOT/calls"; }
-  _git_ask() { [[ "$1" == Nombre* ]] && echo "  Ana Pérez  " || echo "no-es-email"; }
-  _dev_git > /dev/null 2>&1
-  assert_contains "$(cat "$ROOT/calls")" "user.name Ana Pérez"
-  assert_not_contains "$(cat "$ROOT/calls")" "user.name  "
-  assert_not_contains "$(cat "$ROOT/calls")" "user.email"
-  assert_contains "${NOTES[*]}" "user.email"
 }

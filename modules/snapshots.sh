@@ -1,5 +1,8 @@
 # Btrfs snapshots module: snapper + snap-pac + bootloader integration.
 # Sourced by install.sh; entry point is module_snapshots.
+# @order 20
+# @menu Snapshots btrfs
+# @deps base
 
 # State queries (test seams). They never mutate anything.
 _snapper_configured() { [[ -e "$ROOT/etc/snapper/configs/root" ]]; }
@@ -9,12 +12,12 @@ _is_mountpoint() { findmnt "$1" > /dev/null 2>&1; }
 _snapper_remount() {
   local step
   run $SUDO umount "$ROOT/.snapshots" || step=umount
-  [[ -n "${step:-}" ]] || run $SUDO rmdir "$ROOT/.snapshots" || step=rmdir
-  [[ -n "${step:-}" ]] || run $SUDO snapper -c root create-config / || step=create-config
+  [[ -n "${step:-}" ]] || run $SUDO rmdir "$ROOT/.snapshots" || step="rmdir"
+  [[ -n "${step:-}" ]] || run $SUDO snapper -c root create-config / || step="create-config"
   [[ -n "${step:-}" ]] || run $SUDO btrfs subvolume delete "$ROOT/.snapshots" || step="btrfs subvolume delete"
-  [[ -n "${step:-}" ]] || run $SUDO mkdir "$ROOT/.snapshots" || step=mkdir
+  [[ -n "${step:-}" ]] || run $SUDO mkdir "$ROOT/.snapshots" || step="mkdir"
   [[ -n "${step:-}" ]] || run $SUDO mount -a || step="mount -a"
-  [[ -n "${step:-}" ]] || run $SUDO chmod 750 "$ROOT/.snapshots" || step=chmod
+  [[ -n "${step:-}" ]] || run $SUDO chmod 750 "$ROOT/.snapshots" || step="chmod"
   [[ -z "${step:-}" ]] || { warn "Falló el paso '$step' al preparar /.snapshots; se detiene"; return 1; }
 }
 

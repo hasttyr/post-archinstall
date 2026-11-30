@@ -1,32 +1,16 @@
 # Dev module: Docker (for Sail), CLI tools, Node via fnm, Python via uv, VS Code.
 # Sourced by install.sh; entry point is module_dev.
+# @order 90
+# @menu Desarrollo
+# @deps base
 
 _VSCODE_FONT="'JetBrainsMono Nerd Font Mono'"
 _DEV_FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)"
 
 # State queries (test seams).
 _fnm_has_lts() { fnm list 2> /dev/null | grep -qi lts; }
-# A btrfs subvolume root always has inode 256.
-_is_subvolume() { [[ "$(stat -c %i "$1" 2> /dev/null)" == 256 ]]; }
-_git_get() { git config --global --get "$1" 2> /dev/null; }
-_git_ask() { whiptail --title "Git" --inputbox "$1" 10 60 3>&1 1>&2 2>&3; }
 _vscode_installed_exts() { code --list-extensions 2> /dev/null | tr '[:upper:]' '[:lower:]'; }
 _has_code() { command -v code > /dev/null 2>&1; }
-_gh_logged_in() { gh auth status > /dev/null 2>&1; }
-
-# Non-personal git defaults; set only when the key is unset.
-_GIT_DEFAULTS=(
-  init.defaultBranch=main
-  pull.rebase=true
-  rebase.autoStash=true
-  push.autoSetupRemote=true
-  fetch.prune=true
-  rerere.enabled=true
-  diff.colorMoved=zebra
-  diff.algorithm=histogram
-  merge.conflictStyle=zdiff3
-  "core.editor=code --wait"
-)
 
 # _vscode_src: claude-setup's VS Code config when present, else the copy vendored in files/vscode.
 _vscode_src() {
@@ -62,32 +46,6 @@ _dev_vscode_all() {
   _dev_vscode "$1"
   [[ -f "$1" ]] && grep -q '"editor.fontFamily"' "$1" && return 0
   set_vscode_font "$1"
-}
-
-_dev_git() {
-  local kv key val label
-  for kv in "${_GIT_DEFAULTS[@]}"; do
-    key=${kv%%=*}
-    [[ -n "$(_git_get "$key")" ]] || run git config --global "$key" "${kv#*=}"
-  done
-  # Identity is personal: ask for it, never invent it.
-  for key in user.name user.email; do
-    [[ -n "$(_git_get "$key")" ]] && continue
-    [[ $key == user.name ]] && label="Nombre para los commits de git:" || label="Email para los commits de git:"
-    if [[ "$DRY_RUN" == 1 ]]; then
-      log "dry-run: se pediría $key"
-      continue
-    fi
-    val=$(_git_ask "$label") || val=""
-    val=${val#"${val%%[![:space:]]*}"}; val=${val%"${val##*[![:space:]]}"}
-    [[ $key == user.email && "$val" != ?*@?*.?* ]] && val=""
-    if [[ -n "$val" ]]; then
-      run git config --global "$key" "$val"
-    else
-      note "Configura git a mano: git config --global $key \"...\""
-    fi
-  done
-  _gh_logged_in || note "Inicia sesión en GitHub: gh auth login && gh auth setup-git"
 }
 
 # set_vscode_font <settings.json>: set the font keys only when absent.
@@ -152,7 +110,7 @@ _dev_fnm_shell() {
 module_dev() {
   log "Configurando entorno de desarrollo..."
   _dev_docker_prep || return 1
-  pkg_install docker docker-compose docker-buildx git github-cli ripgrep jq fd fzf bat eza fnm uv
+  pkg_install docker docker-compose docker-buildx ripgrep jq fd fzf bat eza fnm uv
   _dev_docker_config
 
   if ! _fnm_has_lts; then
@@ -169,6 +127,5 @@ module_dev() {
     aur_install visual-studio-code-bin
   fi
   _dev_vscode_all "$vs"
-  _dev_git
   return 0
 }

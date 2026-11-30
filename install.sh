@@ -7,8 +7,17 @@ source "$INSTALL_DIR/lib/common.sh"
 # shellcheck disable=SC1091
 source "$INSTALL_DIR/lib/detect.sh"
 
-ALL_MODULES=(base snapshots gpu laptop desktop theme shell gaming dev)
 MODULES_DIR="$INSTALL_DIR/modules"
+
+# _meta <module> <tag>: value of the "# @tag value" header line in modules/<module>.sh.
+_meta() { sed -n "s/^# @$2 *//p" "$MODULES_DIR/$1.sh" 2> /dev/null | head -1; }
+_is_optin() { grep -qx '# @optin' "$MODULES_DIR/$1.sh" 2> /dev/null; }
+
+# Every modules/*.sh, sorted by its @order header.
+mapfile -t ALL_MODULES < <(for f in "$MODULES_DIR"/*.sh; do
+  m=${f##*/}; m=${m%.sh}; printf '%s %s\n' "$(_meta "$m" order)" "$m"
+done | sort -n | cut -d' ' -f2)
+unset f m
 CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR SECUREBOOT)
 MENU=0
 ONLY=""
@@ -20,8 +29,9 @@ Uso: install.sh [opciones]
   --dry-run      mostrar lo que se haría sin cambiar nada
   --only a,b     ejecutar solo esos módulos (sin menú)
   -h, --help     mostrar esta ayuda
-Módulos: base snapshots gpu laptop desktop theme shell gaming dev
 USAGE
+  echo "Módulos: ${ALL_MODULES[*]}"
+  echo "Si un módulo necesita otro que aún no está aplicado (@deps), se ejecuta antes."
 }
 
 parse_args() {
@@ -60,6 +70,7 @@ defaults_from_detection() {
   PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0 ACCENT=blue CLAUDE_SETUP_DIR="" SECUREBOOT=""
   local m list=()
   for m in "${ALL_MODULES[@]}"; do
+    _is_optin "$m" && continue # only from the menu or --only
     [[ $m == snapshots && $FS != btrfs ]] && continue
     [[ $m == laptop && $LAPTOP == 0 ]] && continue
     if [[ $m == gpu && $GPU == unknown ]]; then
@@ -93,10 +104,9 @@ _checklist() {
 }
 
 show_menu() {
-  local sel opt
-  sel=$(_checklist "Módulos" "Qué instalar:" "$MODULES" \
-    base "Base del sistema" snapshots "Snapshots btrfs" gpu "Drivers GPU" laptop "Portátil" \
-    desktop "Escritorio" theme "Tema MacTahoe" shell "Shell" gaming "Gaming" dev "Desarrollo") || die "Cancelado"
+  local sel opt m mods=()
+  for m in "${ALL_MODULES[@]}"; do mods+=("$m" "$(_meta "$m" menu)"); done
+  sel=$(_checklist "Módulos" "Qué instalar:" "$MODULES" "${mods[@]}") || die "Cancelado"
   MODULES=$sel
   local cur=""
   ((PRINTING)) && cur+=" printing"
@@ -137,6 +147,28 @@ Módulos: $MODULES
 
 # normalize_accent: validate ACCENT once so modules never repeat the warning.
 normalize_accent() { ACCENT=$(accent_value); }
+
+# resolve_modules <list>: the list plus the dependencies (@deps) it is missing, in ALL_MODULES order.
+# A dependency whose module_<dep>_done check passes is already applied and is not added.
+resolve_modules() {
+  local want=" $1 " m d added=1
+  while ((added)); do
+    added=0
+    for m in $want; do
+      for d in $(_meta "$m" deps); do
+        [[ $want == *" $d "* ]] && continue
+        # shellcheck disable=SC1090
+        [[ -f "$MODULES_DIR/$d.sh" ]] && source "$MODULES_DIR/$d.sh"
+        declare -F "module_${d}_done" > /dev/null && "module_${d}_done" && continue
+        log "Se añade el módulo $d: lo necesita $m"
+        want+="$d " added=1
+      done
+    done
+  done
+  local list=()
+  for m in "${ALL_MODULES[@]}"; do [[ $want == *" $m "* ]] && list+=("$m"); done
+  echo "${list[*]}"
+}
 
 # run_modules <list>: run the listed modules in ALL_MODULES order.
 # Dies at the first module that returns non-zero or records a failed step (FAILED_CMD).
@@ -184,7 +216,7 @@ main() {
   [[ -n $ONLY ]] && MODULES=$ONLY
   normalize_accent
 
-  run_modules "$MODULES"
+  run_modules "$(resolve_modules "$MODULES")"
   print_notes
   log "Registro: $LOG_FILE"
 }

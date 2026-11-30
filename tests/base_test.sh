@@ -287,7 +287,7 @@ test_shim_dry_run_full_flow() {
   out=$(cat "$ROOT/out")
   local d="$ROOT$SHIM_DIR_REL"
   assert_contains "$out" "DRY: sudo pacman -S --needed --noconfirm sbctl mokutil efibootmgr"
-  assert_contains "$out" "DRY: yay -S --needed --noconfirm shim-signed"
+  assert_contains "$out" "DRY: yay -S --needed --noconfirm shim-signed-bin"
   assert_contains "$out" "DRY: sudo sbctl create-keys"
   assert_contains "$out" "DRY: sudo install -Dm644 /usr/share/shim-signed/shimx64.efi $d/shimx64.efi"
   assert_contains "$out" "DRY: sudo install -Dm644 /usr/share/shim-signed/mmx64.efi $d/mmx64.efi"
@@ -436,7 +436,7 @@ test_shim_real_hook_content() {
   _base_shim > "$ROOT/out" 2>&1 || fail "shim step failed: $(cat "$ROOT/out")"
   h=$(cat "$ROOT/etc/pacman.d/hooks/zz-arch-shim.hook") || fail "hook not written"
   assert_contains "$h" "Type = Package"
-  assert_contains "$h" "Target = shim-signed"
+  assert_contains "$h" "Target = shim-signed-bin"
   assert_contains "$h" "When = PostTransaction"
   assert_contains "$h" "Exec = /usr/bin/sh -c 'install -m644 $ROOT/usr/share/shim-signed/shimx64.efi /boot/EFI/arch-shim/shimx64.efi && install -m644 $ROOT/usr/share/shim-signed/mmx64.efi /boot/EFI/arch-shim/mmx64.efi'"
 }

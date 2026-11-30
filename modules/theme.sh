@@ -1,5 +1,8 @@
 # Theme module: MacTahoe GTK, icons and cursor, plus the GNOME extensions they need.
 # Sourced by install.sh; entry point is module_theme.
+# @order 60
+# @menu Tema MacTahoe
+# @deps base
 
 _THEME_TAG=2026-09-10
 _THEME_GTK_URL=https://github.com/vinceliuice/MacTahoe-gtk-theme
@@ -49,6 +52,7 @@ _theme_console_font() {
   pkg_install terminus-font || return 1
   cur=$(_current "$conf" sudo) || return 1
   if grep -q '^FONT=' <<< "$cur"; then
+    # shellcheck disable=SC2001 # multiline: only the FONT= line
     new=$(sed "s/^FONT=.*/FONT=$font/" <<< "$cur")
   else
     new="${cur:+$cur$'\n'}FONT=$font"

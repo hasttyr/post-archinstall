@@ -1,0 +1,8 @@
+shell=bash
+external-sources=true
+# Test seams and stubs are called indirectly (overridden in tests, or by name from install.sh).
+disable=SC2329
+# Variables are shared across sourced files (host.conf keys, module settings).
+disable=SC2034
+# Single-quoted $... is intentional: zsh/sed/SQL text written literally.
+disable=SC2016

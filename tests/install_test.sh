@@ -16,7 +16,7 @@ test_defaults_laptop_btrfs_keeps_all() {
   source install.sh; detect_laptop() { echo 1; }; detect_fs() { echo btrfs; }
   detect_gpu() { echo hybrid-amd-nvidia; }
   defaults_from_detection
-  assert_eq "base snapshots gpu laptop desktop theme shell gaming dev" "$MODULES"
+  assert_eq "base snapshots gpu laptop desktop theme shell gaming git dev" "$MODULES"
   assert_eq "blue" "$ACCENT"
 }
 test_defaults_unknown_gpu_drops_gpu_module() {
@@ -29,7 +29,9 @@ test_defaults_unknown_gpu_drops_gpu_module() {
 }
 test_save_conf_roundtrip() {
   source install.sh; GPU=amd MODULES="base dev"; f=$(mktemp); save_conf "$f"
-  unset GPU MODULES; source "$f"; assert_eq "amd" "$GPU"; assert_eq "base dev" "$MODULES"
+  unset GPU MODULES
+  # shellcheck disable=SC1090
+  source "$f"; assert_eq "amd" "$GPU"; assert_eq "base dev" "$MODULES"
   assert_contains "$(cat "$f")" 'GPU="amd"'
   rm -f "$f"
 }
@@ -117,4 +119,57 @@ test_accent_normalized_once() {
 test_host_conf_example_keys() {
   source install.sh; f=host.conf.example
   for k in "${CONF_KEYS[@]}"; do grep -q "^$k=" "$f" || fail "missing $k"; done
+}
+test_modules_discovered_in_order() {
+  source install.sh
+  assert_eq "base snapshots gpu laptop desktop theme shell gaming git dev lamp" "${ALL_MODULES[*]}"
+}
+test_module_headers_consistent() {
+  source install.sh; local m d
+  for m in "${ALL_MODULES[@]}"; do
+    [[ -n "$(_meta "$m" menu)" ]] || fail "$m: no @menu"
+    for d in $(_meta "$m" deps); do
+      [[ " ${ALL_MODULES[*]} " == *" $d "* ]] || fail "$m: unknown dep $d"
+      (($(_meta "$d" order) < $(_meta "$m" order))) || fail "$m: dep $d must have a lower @order"
+    done
+  done
+}
+_fake_modules() {
+  MODULES_DIR=$(mktemp -d); ALL_MODULES=(base git dev); unset -f module_base_done
+  printf '# @deps\n' > "$MODULES_DIR/base.sh"
+  printf '# @deps\n' > "$MODULES_DIR/git.sh"
+  printf '# @deps base\nmodule_dev() { :; }\n' > "$MODULES_DIR/dev.sh"
+}
+test_resolve_adds_missing_dep_first() {
+  source install.sh; _fake_modules
+  echo 'module_base_done() { return 1; }' >> "$MODULES_DIR/base.sh"
+  out=$(resolve_modules "dev" 2> "$MODULES_DIR/log")
+  assert_eq "base dev" "$out"
+  assert_contains "$(cat "$MODULES_DIR/log")" "Se añade el módulo base: lo necesita dev"
+}
+test_resolve_skips_dep_already_done() {
+  source install.sh; _fake_modules
+  echo 'module_base_done() { return 0; }' >> "$MODULES_DIR/base.sh"
+  assert_eq "git dev" "$(resolve_modules "dev git" 2> /dev/null)"
+}
+test_resolve_dep_without_done_check_always_runs() {
+  source install.sh; _fake_modules
+  assert_eq "base dev" "$(resolve_modules "dev" 2> /dev/null)"
+}
+test_base_done_needs_yay_and_multilib() {
+  source modules/base.sh; ROOT=$(mktemp -d); mkdir -p "$ROOT/etc"
+  printf '[multilib]\nInclude = x\n' > "$ROOT/etc/pacman.conf"
+  _has_yay() { return 0; }; module_base_done || fail "should be done"
+  _has_yay() { return 1; }; module_base_done && fail "no yay"
+  _has_yay() { return 0; }; printf '#[multilib]\n' > "$ROOT/etc/pacman.conf"
+  module_base_done && fail "multilib commented"
+  return 0
+}
+test_menu_lists_every_module() {
+  source install.sh; CPU=x GPU=x LAPTOP=0 FS=x BOOTLOADER=x ENCRYPTED=0 KERNELS=x
+  MODULES=base PRINTING=0 SCX=0 BRAVE=0 GAMING_LAUNCHERS="" ACCENT=blue; W=$(mktemp)
+  whiptail() { [[ "$2" == Módulos ]] && echo "$*" > "$W"; [[ "$2" == "Color de acento" ]] && echo blue >&2; echo base >&2; }
+  show_menu
+  assert_contains "$(cat "$W")" "git Git y GitHub CLI OFF"
+  assert_contains "$(cat "$W")" "base Base del sistema ON"
 }

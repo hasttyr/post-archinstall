@@ -1,5 +1,8 @@
 # Desktop module: fonts, codecs, portals and optional bluetooth/printing.
 # Sourced by install.sh; entry point is module_desktop.
+# @order 50
+# @menu Escritorio
+# @deps base
 
 # _firefox_lang: langpack suffix for $LANG; other Spanish variants fall back to es-mx.
 _firefox_lang() {
@@ -59,6 +62,7 @@ _desktop_debloat() {
     rm+=("$p")
   done
   ((${#rm[@]})) || return 0
+  # shellcheck disable=SC2086 # $SUDO is "" or "sudo": must split
   soft_run $SUDO pacman -Rns --noconfirm "${rm[@]}"
 }
 

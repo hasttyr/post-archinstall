@@ -14,7 +14,9 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 - **theme**: tema MacTahoe (GTK, iconos y cursor) con efecto cristal y el logo de Arch, más las extensiones User Themes, Dash to Dock y Blur my Shell. El color de acento se elige en el menú (`ACCENT`). En pantallas de 1080p o más pone una fuente Terminus grande (`terminus-font`) en la consola y en la pantalla que pide la contraseña del disco, y `loglevel=3` al arranque para ocultar avisos del kernel.
 - **shell**: zsh, starship, fastfetch, fzf, zoxide y plugins de repos oficiales, en un bloque gestionado de `~/.zshrc`. Pone `JetBrainsMono Nerd Font Mono 12` como fuente de la terminal y `nano` como editor (`EDITOR`).
 - **gaming**: Steam, Mangohud, GameMode, ntsync, pipewire, scx_lavd y, opcionalmente, Lutris y Heroic.
-- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI, VS Code (extensiones y `settings.json` de `claude-setup`, o de la copia en `files/vscode/`) y git: ajustes recomendados si no los tienes, y te pide nombre y email si faltan.
+- **git**: git y GitHub CLI: ajustes recomendados si no los tienes, y te pide nombre y email si faltan.
+- **dev**: Docker (para Laravel Sail), Node vía fnm, Python vía uv, herramientas de CLI, VS Code (extensiones y `settings.json` de `claude-setup`, o de la copia en `files/vscode/`).
+- **lamp** (opcional, no se marca por defecto): Apache con PHP (`mod_php`, `mod_rewrite` y `.htaccess` en `/srv/http`, que pasa a ser tuya), extensiones de MySQL y PostgreSQL, Composer, MariaDB, PostgreSQL y DBeaver. En btrfs crea los subvolúmenes `/var/lib/mysql` y `/var/lib/postgres` (sin copy-on-write), para que un rollback de snapper no revierta los datos. Inicializa las dos bases de datos, las deja arrancando con el sistema y te pide una contraseña para crear tu usuario en ambas. Se ejecuta con `./install.sh --only lamp` o marcándolo en el menú.
 
 ## Requisitos
 
@@ -39,7 +41,9 @@ sudo btrfs subvolume snapshot / /.snapshots-manual-antes
 ./install.sh -h           # ayuda
 ```
 
-Módulos válidos para `--only`: `base snapshots gpu laptop desktop theme shell gaming dev`.
+Módulos válidos para `--only`: `base snapshots gpu laptop desktop theme shell gaming git dev lamp`.
+
+Si pides un módulo que necesita otro, el script añade ese otro y lo ejecuta antes, salvo que ya esté aplicado. Por ejemplo, `--only dev` añade `base` si aún no tienes yay y multilib.
 
 `--dry-run` también pide la contraseña de sudo, porque leer `/boot` y otros ficheros del sistema requiere root. No modifica nada, tampoco `host.conf`.
 
@@ -69,7 +73,7 @@ firmware -> EFI/arch-shim/shimx64.efi (Microsoft) -> grubx64.efi (systemd-boot, 
 
 Qué hace:
 
-1. Instala `sbctl`, `mokutil`, `efibootmgr` y `shim-signed` (AUR), y crea las claves de sbctl si no existen. No las inscribe en el firmware.
+1. Instala `sbctl`, `mokutil`, `efibootmgr` y `shim-signed-bin` (AUR), y crea las claves de sbctl si no existen. No las inscribe en el firmware.
 2. Copia `shimx64.efi` y `mmx64.efi` a `EFI/arch-shim/` y firma systemd-boot como `grubx64.efi` (el nombre que shim carga). Un hook de pacman (`zz-arch-shim.hook`) vuelve a copiar shim cuando se actualiza, y el hook de sbctl vuelve a firmar systemd-boot y los kernels.
 3. Comprueba que systemd-boot tiene sección SBAT (shim lo exige); si no la tiene, se detiene sin tocar el arranque.
 4. Registra la clave de sbctl como MOK con `mokutil --import`, que pide una contraseña de un solo uso.
@@ -121,3 +125,25 @@ bash tests/run.sh
 ```
 
 Imprime `PASS` o `FAIL` por cada test y sale con código distinto de cero si alguno falla. Para una comprobación de sintaxis rápida: `for f in install.sh lib/*.sh modules/*.sh; do bash -n "$f"; done`.
+
+Además:
+
+```sh
+shellcheck -x install.sh lib/*.sh modules/*.sh tests/*.sh   # usa .shellcheckrc
+bash tests/pkgs_check.sh   # todos los paquetes existen en los repos (con multilib) y en AUR
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta las tres cosas en un contenedor `archlinux` en cada push, en cada PR y una vez por semana, porque los paquetes de AUR cambian de nombre o desaparecen sin que haya commits aquí.
+
+## Añadir un módulo
+
+Crea `modules/<nombre>.sh` con una función `module_<nombre>` y esta cabecera:
+
+```sh
+# @order 75             # posición en la ejecución y en el menú
+# @menu Texto del menú
+# @deps base            # opcional: módulos que necesita (con @order menor)
+# @optin                # opcional: no se marca por defecto
+```
+
+`install.sh` descubre el módulo solo: no hay que tocar la ayuda, el menú ni `--only`. Si otros módulos dependen del tuyo, define `module_<nombre>_done`, que devuelve 0 cuando lo que aporta ya está aplicado. Así no se vuelve a ejecutar sin necesidad. Sin esa función, el módulo se añade siempre que alguien lo necesite.

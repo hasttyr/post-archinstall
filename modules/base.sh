@@ -1,10 +1,16 @@
 # Base system module: pacman, microcode, mirrors, zram, firewall, sysctl, yay.
 # Sourced by install.sh; entry point is module_base.
+# @order 10
+# @menu Base del sistema
 
 # State queries (test seams). They never mutate anything.
+# module_base_done: what other modules need from base (yay and multilib) is already there.
+module_base_done() { _has_yay && grep -qx '\[multilib\]' "$ROOT/etc/pacman.conf" 2> /dev/null; }
 _ufw_active() {
-  local -a s=(); [[ -n "$SUDO" ]] && s=($SUDO -n)
-  "${s[@]}" ufw status 2> /dev/null | grep -q '^Status: active'
+  local -a sudo_n=()
+  # shellcheck disable=SC2206 # $SUDO is "" or a command plus its flags
+  [[ -n "$SUDO" ]] && sudo_n=($SUDO -n)
+  "${sudo_n[@]}" ufw status 2> /dev/null | grep -q '^Status: active'
 }
 
 # Uncomment Color, ParallelDownloads and [multilib]. Returns 0 only if it changed something.
@@ -72,9 +78,9 @@ _base_lts_entry() {
     cur=$(_current "$f" sudo) || continue
     for k in $KERNELS; do
       [[ "$k" == linux-lts ]] && continue
-      grep -Eq "^linux[[:space:]]+/vmlinuz-$k[[:space:]]*\$" <<< "$cur" || continue
+      grep -Eq "^linux[[:space:]]+/vmlinuz-${k}[[:space:]]*\$" <<< "$cur" || continue
       grep -q "/initramfs-$k\.img" <<< "$cur" || continue
-      write_file "$dst" "$(sed -E "s|/vmlinuz-$k[[:space:]]*\$|/vmlinuz-linux-lts|; s|/initramfs-$k\.img|/initramfs-linux-lts.img|; s|\($k\)|(linux-lts)|" <<< "$cur")" sudo
+      write_file "$dst" "$(sed -E "s|/vmlinuz-${k}[[:space:]]*\$|/vmlinuz-linux-lts|; s|/initramfs-$k\.img|/initramfs-linux-lts.img|; s|\($k\)|(linux-lts)|" <<< "$cur")" sudo
       return
     done
   done
@@ -120,8 +126,8 @@ _esp_disk_part() {
   [[ -n ${disk// /} && -n $part ]] || return 1
   printf '/dev/%s %s\n' "${disk// /}" "$part"
 }
-# _shim_file <name>: path of that file in the installed shim-signed package.
-_shim_file() { pacman -Qlq shim-signed 2> /dev/null | grep -m1 "/$1\$"; }
+# _shim_file <name>: path of that file in the installed shim-signed-bin package.
+_shim_file() { pacman -Qlq shim-signed-bin 2> /dev/null | grep -m1 "/$1\$"; }
 _efi_entries() { $SUDO efibootmgr 2> /dev/null; }
 _efi_has_sbat() { objdump -h "$1" 2> /dev/null | grep -q '[[:space:]]\.sbat[[:space:]]'; }
 _mok_state() { $SUDO mokutil --test-key "$1" 2>&1; }
@@ -150,7 +156,7 @@ _base_shim() {
   local sdb=$ROOT/usr/lib/systemd/boot/efi/systemd-bootx64.efi esp dir f src der state entries dp disk part rc
   local -a hook=()
   pkg_install sbctl mokutil efibootmgr || return 1
-  aur_install shim-signed || return 1
+  aur_install shim-signed-bin || return 1
   esp=$(_esp_path)
   if [[ -z $esp ]]; then
     FAILED_CMD="bootctl --print-esp-path"
@@ -169,11 +175,11 @@ _base_shim() {
     src=$(_shim_file "$f")
     if [[ -z $src ]]; then
       if [[ "$DRY_RUN" != 1 ]]; then
-        FAILED_CMD="pacman -Qlq shim-signed"
-        warn "shim-signed no contiene $f"
+        FAILED_CMD="pacman -Qlq shim-signed-bin"
+        warn "shim-signed-bin no contiene $f"
         return 1
       fi
-      src="<shim-signed>/$f"
+      src="<shim-signed-bin>/$f"
     fi
     _priv sudo cmp -s "$src" "$dir/$f" || run $SUDO install -Dm644 "$src" "$dir/$f" || return 1
     hook+=("install -m644 $src $esp/EFI/arch-shim/$f")
@@ -183,7 +189,7 @@ _base_shim() {
 Type = Package
 Operation = Install
 Operation = Upgrade
-Target = shim-signed
+Target = shim-signed-bin
 
 [Action]
 Description = Copying shim to the EFI system partition...
@@ -195,6 +201,7 @@ Exec = /usr/bin/sh -c '${hook[0]} && ${hook[1]}'" sudo || return 1
   # shim loads grubx64.efi from its own directory; -s lets sbctl's pacman hook re-sign it.
   run $SUDO sbctl sign -s -o "$dir/grubx64.efi" "$sdb" || return 1
   run $SUDO mkinitcpio -P || return 1
+  # shellcheck disable=SC2086 # $SUDO is "" or "sudo": must split
   soft_run $SUDO sbctl verify
 
   der="<mok.der>"
@@ -284,7 +291,7 @@ compression-algorithm = zstd" sudo
 net.ipv4.tcp_congestion_control = bbr" sudo
 
   _base_yay || return 1
-  # Needs yay for shim-signed (AUR), so it runs last.
+  # Needs yay for shim-signed-bin (AUR), so it runs last.
   [[ ${SECUREBOOT-} == shim ]] && { _base_shim || return 1; }
   return 0
 }

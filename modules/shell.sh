@@ -1,4 +1,6 @@
 # Shell module. Sourced by install.sh; entry point is module_shell.
+# @order 70
+# @menu Shell
 
 _SHELL_FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)"
 _SHELL_FONT="JetBrainsMono Nerd Font Mono 12"

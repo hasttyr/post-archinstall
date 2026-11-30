@@ -1,4 +1,7 @@
 # GPU driver module. Sourced by install.sh; entry point is module_gpu.
+# @order 30
+# @menu Drivers GPU
+# @deps base
 
 # State queries (test seams).
 _pkg_exists() { pacman -Si "$1" > /dev/null 2>&1; }

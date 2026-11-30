@@ -1,4 +1,6 @@
 # Laptop module: power profiles and sanity checks. Entry point is module_laptop.
+# @order 40
+# @menu Portátil
 
 _tlp_installed() { is_installed tlp; }
 

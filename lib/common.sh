@@ -80,12 +80,18 @@ _install_missing() {
 # State query (test seam).
 _has_yay() { command -v yay > /dev/null 2>&1; }
 
+# State query (test seam): a btrfs subvolume root always has inode 256.
+_is_subvolume() { [[ "$(stat -c %i "$1" 2> /dev/null)" == 256 ]]; }
+
 # State query (test seam): systemd-boot loader entry files.
 _loader_entries() {
-  local -a s=(); [[ -n "$SUDO" ]] && s=($SUDO -n)
-  "${s[@]}" find "$ROOT/boot/loader/entries" -maxdepth 1 -name '*.conf' 2> /dev/null
+  local -a sudo_n=()
+  # shellcheck disable=SC2206 # $SUDO is "" or a command plus its flags
+  [[ -n "$SUDO" ]] && sudo_n=($SUDO -n)
+  "${sudo_n[@]}" find "$ROOT/boot/loader/entries" -maxdepth 1 -name '*.conf' 2> /dev/null
 }
 
+# shellcheck disable=SC2086 # $SUDO is "" or "sudo": must split
 pkg_install() { _install_missing $SUDO pacman -S --needed --noconfirm -- "$@"; }
 aur_install() {
   if [[ "$DRY_RUN" != 1 ]] && ! _has_yay; then

@@ -1,4 +1,7 @@
 # Gaming module. Sourced by install.sh; entry point is module_gaming.
+# @order 80
+# @menu Gaming
+# @deps base
 
 # State queries (test seams).
 declare -F _pkg_exists > /dev/null || _pkg_exists() { pacman -Si "$1" > /dev/null 2>&1; }
