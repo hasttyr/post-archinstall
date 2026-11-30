@@ -177,6 +177,70 @@ write_block() {
   _store "$file" "$new" ""
 }
 
+# _has_token <line> <token>: whole-word match.
+_has_token() { [[ " $1 " == *" $2 "* ]]; }
+
+# _token_awk <kind> <param>: stdin -> stdout, token added where the kind says (test seam).
+_token_awk() {
+  awk -v kind="$1" -v p="$2" '
+    function has(s,   n, a, i) { n = split(s, a, /[ \t"]+/); for (i = 1; i <= n; i++) if (a[i] == p) return 1; return 0 }
+    kind == "cmdline" { sub(/[ \t]+$/, ""); if (!has($0)) $0 = $0 " " p; print; next }
+    kind == "entry" && /^options[ \t]/ { if (!has($0)) $0 = $0 " " p; print; next }
+    kind == "grub" && /^GRUB_CMDLINE_LINUX_DEFAULT=/ {
+      if (!has($0)) { q = substr($0, length($0), 1); $0 = substr($0, 1, length($0) - 1) " " p q }
+      print; next }
+    { print }'
+}
+
+# _append_token <kind> <file> <param>: add the token to the file when absent.
+# Returns 0 changed, 1 token already present, 2 nothing to edit (absent/empty file),
+# 3 error (unreadable file, awk failure or empty output, failed write). Never writes empty content.
+#   kind cmdline: whole file is one line, token appended.
+#   kind entry:   `options` lines, token appended.
+#   kind grub:    GRUB_CMDLINE_LINUX_DEFAULT="...", token inserted before the closing quote.
+_append_token() {
+  local kind=$1 file=$2 param=$3 cur new
+  cur=$(_current "$file" sudo) || return 3
+  [[ -n "$cur" ]] || return 2
+  new=$(_token_awk "$kind" "$param" <<< "$cur") || return 3
+  [[ -n "$new" ]] || return 3
+  [[ "$new" == "$cur" ]] && return 1
+  _store "$file" "$new" sudo || return 3
+}
+
+add_kernel_param() {
+  local param=$1 f rc seen=0
+  case "$BOOTLOADER" in
+    systemd-boot)
+      if _priv sudo test -e "$ROOT/etc/kernel/cmdline"; then
+        _append_token cmdline "$ROOT/etc/kernel/cmdline" "$param"; rc=$?
+        _kp_result "$rc" "$ROOT/etc/kernel/cmdline" && seen=1
+        [[ $rc == 0 ]] && run $SUDO mkinitcpio -P
+      else
+        while IFS= read -r f; do
+          [[ -n "$f" ]] || continue
+          _append_token entry "$f" "$param"; rc=$?
+          _kp_result "$rc" "$f" && seen=1
+        done < <(_loader_entries)
+      fi ;;
+    grub)
+      _append_token grub "$ROOT/etc/default/grub" "$param"; rc=$?
+      _kp_result "$rc" "$ROOT/etc/default/grub" && seen=1
+      [[ $rc == 0 ]] && run $SUDO grub-mkconfig -o /boot/grub/grub.cfg ;;
+  esac
+  if ((!seen)); then
+    warn "No se pudo añadir $param a la configuración de arranque"
+    note "Añade el parámetro de arranque $param a mano en tu gestor de arranque"
+  fi
+  return 0
+}
+
+# _kp_result <rc> <file>: warn on rc 3; succeed when the file was edited or already had the token.
+_kp_result() {
+  [[ $1 == 3 ]] && warn "No se pudo editar $2; no se modificó"
+  [[ $1 == 0 || $1 == 1 ]]
+}
+
 # enable_service <unit> [--user] [--no-start]: --no-start enables without --now.
 enable_service() {
   local unit=$1 scope="" now=--now pre=$SUDO a
