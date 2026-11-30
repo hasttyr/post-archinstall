@@ -14,7 +14,7 @@
     "update.showReleaseNotes": false,
 
     // ── Editor: apariencia ──────────────────────────────────────────
-    "editor.fontFamily": "Agave Nerd Font Mono",
+    "editor.fontFamily": "JetBrainsMono Nerd Font Mono",
     "editor.fontLigatures": true,
     "editor.fontSize": 15,
     "editor.lineHeight": 25,
@@ -75,7 +75,7 @@
     },
 
     // ── Terminal ────────────────────────────────────────────────────
-    "terminal.integrated.fontFamily": "Agave Nerd Font Mono",
+    "terminal.integrated.fontFamily": "JetBrainsMono Nerd Font Mono",
     "terminal.integrated.fontSize": 14,
 
     // ── Git ─────────────────────────────────────────────────────────

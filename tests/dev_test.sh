@@ -21,8 +21,8 @@ _dev_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
 
 test_vscode_font_new_file() {
   d=$(mktemp -d); DRY_RUN=0; set_vscode_font "$d/s.json" 2> /dev/null
-  assert_eq "'Agave Nerd Font Mono'" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
-  assert_eq "'Agave Nerd Font Mono'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
+  assert_eq "'JetBrainsMono Nerd Font Mono'" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
+  assert_eq "'JetBrainsMono Nerd Font Mono'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
 }
 test_vscode_font_creates_dir() {
   d=$(mktemp -d); DRY_RUN=0; set_vscode_font "$d/a/b/s.json" 2> /dev/null
@@ -32,7 +32,7 @@ test_vscode_font_keeps_user_value() {
   d=$(mktemp -d); echo '{"editor.fontFamily":"Fira"}' > "$d/s.json"; DRY_RUN=0
   set_vscode_font "$d/s.json" 2> /dev/null
   assert_eq "Fira" "$(jq -r '.["editor.fontFamily"]' "$d/s.json")"
-  assert_eq "'Agave Nerd Font Mono'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
+  assert_eq "'JetBrainsMono Nerd Font Mono'" "$(jq -r '.["terminal.integrated.fontFamily"]' "$d/s.json")"
   [[ -f "$d/s.json.bak" ]] || fail "no .bak"
 }
 test_vscode_font_jsonc_untouched() {
@@ -164,7 +164,7 @@ test_vendored_vscode_files_present() {
 }
 test_dev_vscode_rerun_quiet() {
   _dev_setup; DRY_RUN=0; src=$(mktemp -d)/config/vscode; mkdir -p "$src"; CLAUDE_SETUP_DIR=${src%/config/vscode}
-  : > "$src/extensions.txt"; printf '{\n // c\n "editor.fontFamily": "Agave Nerd Font Mono"\n}\n' > "$src/settings.json"
+  : > "$src/extensions.txt"; printf '{\n // c\n "editor.fontFamily": "JetBrainsMono Nerd Font Mono"\n}\n' > "$src/settings.json"
   vs="$HOME/c/settings.json"; mkdir -p "${vs%/*}"; cp "$src/settings.json" "$vs"
   declare -F _dev_vscode_all > /dev/null || fail "no _dev_vscode_all"
   code() { :; }; _dev_run_vscode() { _dev_vscode_all "$vs"; }; _dev_run _dev_run_vscode

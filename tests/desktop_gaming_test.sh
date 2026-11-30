@@ -22,7 +22,7 @@ _dg_setup() {
 _dg_run() { "$1" > "$ROOT/out" 2>&1; out=$(cat "$ROOT/out"); }
 
 test_desktop_no_flatpak() { _dg_setup; _dg_run module_desktop; assert_not_contains "$out" "flatpak"; }
-test_desktop_agave() { _dg_setup; _dg_run module_desktop; assert_contains "$out" "ttf-agave-nerd"; assert_contains "$out" "xdg-desktop-portal-gnome"; }
+test_desktop_fonts() { _dg_setup; _dg_run module_desktop; assert_contains "$out" "ttf-jetbrains-mono-nerd"; assert_contains "$out" "xdg-desktop-portal-gnome"; }
 test_desktop_bluetooth() {
   _dg_setup; BLUETOOTH=1; _dg_run module_desktop
   assert_contains "$out" "bluez-utils"; assert_contains "$out" "systemctl enable --now bluetooth.service"

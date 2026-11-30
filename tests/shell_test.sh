@@ -39,16 +39,16 @@ test_shell_chsh_only_when_needed() {
 }
 test_shell_font_console_only() {
   _sh_setup; module_shell
-  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.desktop.interface monospace-font-name Agave Nerd Font Mono 12"
+  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.desktop.interface monospace-font-name JetBrainsMono Nerd Font Mono 12"
   assert_not_contains "$(cat "$CALLS")" "Ptyxis"
   assert_not_contains "$(cat "$CALLS")" "Legacy.Profile"
 }
 test_shell_font_ptyxis_and_gnome_terminal() {
   _sh_setup; PACMAN_INSTALLED_CMD="printf 'ptyxis\ngnome-terminal\n'"; module_shell
   assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.Ptyxis use-system-font false"
-  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.Ptyxis font-name Agave Nerd Font Mono 12"
+  assert_contains "$(cat "$CALLS")" "gsettings set org.gnome.Ptyxis font-name JetBrainsMono Nerd Font Mono 12"
   assert_contains "$(cat "$CALLS")" "profiles:/:abc/ use-system-font false"
-  assert_contains "$(cat "$CALLS")" "profiles:/:abc/ font Agave Nerd Font Mono 12"
+  assert_contains "$(cat "$CALLS")" "profiles:/:abc/ font JetBrainsMono Nerd Font Mono 12"
 }
 test_shell_oh_my_zsh_warning() {
   _sh_setup; printf 'source $ZSH/oh-my-zsh.sh\nplugins=(git)\n' > "$HOME/.zshrc"

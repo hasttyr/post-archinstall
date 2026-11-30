@@ -1,7 +1,7 @@
 # Dev module: Docker (for Sail), CLI tools, Node via fnm, Python via uv, VS Code.
 # Sourced by install.sh; entry point is module_dev.
 
-_VSCODE_FONT="'Agave Nerd Font Mono'"
+_VSCODE_FONT="'JetBrainsMono Nerd Font Mono'"
 _DEV_FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)"
 
 # State queries (test seams).

@@ -64,7 +64,7 @@ _desktop_debloat() {
 
 module_desktop() {
   log "Configurando escritorio..."
-  pkg_install noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-agave-nerd ttf-roboto \
+  pkg_install noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-jetbrains-mono-nerd ttf-roboto \
     gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav ffmpeg xdg-desktop-portal-gnome 7zip unrar
   _desktop_browsers
   _desktop_gnome

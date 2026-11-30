@@ -1,7 +1,7 @@
 # Shell module. Sourced by install.sh; entry point is module_shell.
 
 _SHELL_FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../files" && pwd)"
-_SHELL_FONT="Agave Nerd Font Mono 12"
+_SHELL_FONT="JetBrainsMono Nerd Font Mono 12"
 
 # State queries (test seams).
 _login_shell() { getent passwd "${USER:-$(id -un)}" | cut -d: -f7; }
