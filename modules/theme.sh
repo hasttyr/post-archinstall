@@ -38,6 +38,30 @@ _theme_extensions() {
   done
 }
 
+# State query (test seam): tallest display mode height in pixels, empty if unknown.
+_screen_height() { cat "$ROOT"/sys/class/drm/*/modes 2> /dev/null | cut -dx -f2 | tr -dc '0-9\n' | sort -n | tail -1; }
+
+# _theme_console_font: large Terminus font on the console and the initramfs LUKS prompt (HiDPI).
+_theme_console_font() {
+  local conf="$ROOT/etc/vconsole.conf" h font cur new
+  h=$(_screen_height)
+  if ((${h:-0} >= 1440)); then font=ter-v32b; elif ((${h:-0} >= 1080)); then font=ter-v24b; else return 0; fi
+  pkg_install terminus-font || return 1
+  cur=$(_current "$conf" sudo) || return 1
+  if grep -q '^FONT=' <<< "$cur"; then
+    new=$(sed "s/^FONT=.*/FONT=$font/" <<< "$cur")
+  else
+    new="${cur:+$cur$'\n'}FONT=$font"
+  fi
+  [[ "$new" == "$cur" ]] && return 0
+  _store "$conf" "$new" sudo || return 1
+  if grep -qE '^HOOKS=.*[( ](consolefont|sd-vconsole)[ )]' "$ROOT/etc/mkinitcpio.conf" 2> /dev/null; then
+    run $SUDO mkinitcpio -P || return 1
+  else
+    note "Añade consolefont (o sd-vconsole) a HOOKS de /etc/mkinitcpio.conf para ver la fuente al pedir la contraseña"
+  fi
+}
+
 module_theme() {
   local cache="$HOME/.cache/arch-postinstall" gtk icons
   gtk="$cache/MacTahoe-gtk-theme" icons="$cache/MacTahoe-icon-theme"
@@ -50,6 +74,8 @@ module_theme() {
   run env -C "$gtk" ./install.sh "${_THEME_GTK_FLAGS[@]}" || return 1
   run env -C "$icons" ./install.sh -t "$(accent_icon)" || return 1
   _theme_extensions || return 1
+  _theme_console_font || return 1
+  add_kernel_param loglevel=3  # hide kernel warnings on the LUKS prompt
 
   run gsettings set org.gnome.desktop.interface gtk-theme "$_THEME_GTK_NAME"
   # The user-theme schema exists only once the extension is installed and loaded.

@@ -70,3 +70,32 @@ test_theme_soft_steps_dont_fail() {
   assert_eq "" "$FAILED_CMD"
 }
 test_theme_notes_logout() { _th_setup; _th_run module_theme; assert_contains "${NOTES[*]}" "sesión"; }
+_th_font_setup() {
+  _th_setup; DRY_RUN=0; pkg_install() { :; }; mkinitcpio() { echo "mkinitcpio $*" >> "$ROOT/calls"; }
+  mkdir -p "$ROOT/etc"; printf 'KEYMAP=us\nFONT=default8x16' > "$ROOT/etc/vconsole.conf"
+  echo "HOOKS=(base udev kms keyboard keymap consolefont block encrypt filesystems)" > "$ROOT/etc/mkinitcpio.conf"
+}
+test_theme_console_font_hidpi() {
+  _th_font_setup; _screen_height() { echo 1800; }
+  _theme_console_font > /dev/null 2>&1 || fail "rc"
+  assert_eq $'KEYMAP=us\nFONT=ter-v32b' "$(cat "$ROOT/etc/vconsole.conf")"
+  assert_eq "mkinitcpio -P" "$(cat "$ROOT/calls")"
+  : > "$ROOT/calls"; _theme_console_font > /dev/null 2>&1 || fail "rc rerun"
+  assert_eq "" "$(cat "$ROOT/calls")"
+}
+test_theme_console_font_sizes() {
+  _th_font_setup; printf 'KEYMAP=us' > "$ROOT/etc/vconsole.conf"; _screen_height() { echo 1080; }
+  _theme_console_font > /dev/null 2>&1 || fail "rc"
+  assert_eq $'KEYMAP=us\nFONT=ter-v24b' "$(cat "$ROOT/etc/vconsole.conf")"
+  _th_font_setup; _screen_height() { :; }; _theme_console_font > /dev/null 2>&1 || fail "rc low"
+  assert_eq $'KEYMAP=us\nFONT=default8x16' "$(cat "$ROOT/etc/vconsole.conf")"
+}
+test_theme_console_font_no_hook() {
+  _th_font_setup; _screen_height() { echo 1800; }; echo "HOOKS=(base systemd block)" > "$ROOT/etc/mkinitcpio.conf"
+  _theme_console_font > /dev/null 2>&1 || fail "rc"
+  assert_eq "" "$(cat "$ROOT/calls" 2> /dev/null)"; assert_contains "${NOTES[*]}" "consolefont"
+}
+test_theme_loglevel() {
+  _th_setup; add_kernel_param() { echo "PARAM $1"; }; _th_run module_theme
+  assert_contains "$out" "PARAM loglevel=3"
+}
