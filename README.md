@@ -6,7 +6,7 @@ El script describe el estado objetivo de un Arch óptimo, no lo que hay instalad
 
 ## Qué hace
 
-- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo, páginas de manual (`man`) y yay. Si `sbctl` ya tiene claves, firma systemd-boot y los kernels a partir de los paquetes de `/usr` (nunca lo que ya hay en la partición EFI). Con GRUB o limine, y el registro de claves en el firmware, sigue siendo manual.
+- **base**: pacman (Color, ParallelDownloads, multilib), microcode, reflector, zram, ufw, sysctl (TCP BBR), timesyncd, `linux-lts` como kernel de respaldo, páginas de manual (`man`) y yay. Si `sbctl` ya tiene claves, firma systemd-boot y los kernels a partir de los paquetes de `/usr` (nunca lo que ya hay en la partición EFI). Con GRUB o limine, y el registro de claves en el firmware, sigue siendo manual. Si el firmware no tiene Setup Mode, usa `SECUREBOOT="shim"` (ver [Secure Boot sin Setup Mode](#secure-boot-sin-setup-mode-shim)).
 - **snapshots**: snapper + snap-pac sobre btrfs (solo si `/` es btrfs).
 - **gpu**: drivers según la GPU detectada (AMD, Intel, NVIDIA, híbridos). Con NVIDIA sola, también la aceleración de vídeo (`libva-nvidia-driver`).
 - **laptop**: power-profiles-daemon y comprobaciones de suspensión y Wi-Fi (solo en portátiles).
@@ -56,6 +56,32 @@ La primera ejecución detecta el hardware (CPU, GPU, portátil, sistema de archi
   ```bash
   cp ~/Proyectos/claude-setup/config/vscode/{extensions.txt,settings.json} files/vscode/
   ```
+
+- `SECUREBOOT`: vacío (por defecto) o `shim`. No sale en el menú: edítalo a mano. Ver [Secure Boot sin Setup Mode](#secure-boot-sin-setup-mode-shim).
+
+## Secure Boot sin Setup Mode (shim)
+
+Algunos portátiles (por ejemplo, Razer) no dejan borrar ni cambiar las claves de Secure Boot, así que `sbctl enroll-keys` no funciona. Con `SECUREBOOT="shim"` en `host.conf` (solo systemd-boot), el módulo base usa shim, firmado por Microsoft:
+
+```text
+firmware -> EFI/arch-shim/shimx64.efi (Microsoft) -> grubx64.efi (systemd-boot, tu clave) -> UKI/kernels (tu clave)
+```
+
+Qué hace:
+
+1. Instala `sbctl`, `mokutil`, `efibootmgr` y `shim-signed` (AUR), y crea las claves de sbctl si no existen. No las inscribe en el firmware.
+2. Copia `shimx64.efi` y `mmx64.efi` a `EFI/arch-shim/` y firma systemd-boot como `grubx64.efi` (el nombre que shim carga). Un hook de pacman (`zz-arch-shim.hook`) vuelve a copiar shim cuando se actualiza, y el hook de sbctl vuelve a firmar systemd-boot y los kernels.
+3. Comprueba que systemd-boot tiene sección SBAT (shim lo exige); si no la tiene, se detiene sin tocar el arranque.
+4. Registra la clave de sbctl como MOK con `mokutil --import`, que pide una contraseña de un solo uso.
+5. Crea la entrada de arranque `Arch Linux (shim)` y la pone la primera. La entrada `Linux Boot Manager` se conserva.
+
+Después, con Secure Boot aún **desactivado**:
+
+1. Reinicia. Sale la pantalla azul de MokManager: **Enroll MOK → Continue → Yes**, escribe la contraseña de `mokutil` y elige **Reboot**. Si no sale, el firmware no arrancó desde la entrada de shim: revisa el orden con `efibootmgr`.
+2. Comprueba que el sistema arranca bien así y que `mokutil --test-key` ya no dice `is not enrolled` (vuelve a ejecutar el script: no repite la importación).
+3. Activa Secure Boot en la BIOS. Comprueba con `mokutil --sb-state` (`SecureBoot enabled`).
+
+Si algo falla al activarlo, desactiva Secure Boot en la BIOS y el sistema arranca como antes. `sbctl verify` marca `shimx64.efi` y `mmx64.efi` como no firmados: es normal, los firma Microsoft. No los firmes con sbctl. Con UKI (`/etc/kernel/cmdline`) también salen sin firmar `/boot/vmlinuz-*`: es normal, el arranque usa las UKI de `EFI/Linux/`, que sí se firman.
 
 ## Registro
 

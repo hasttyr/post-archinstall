@@ -92,8 +92,9 @@ _sb_has_keys() { _priv sudo test -d "$ROOT/var/lib/sbctl/keys"; }
 # never files already on the ESP. Enrolling keys stays manual (firmware setup mode).
 _base_secureboot() {
   local sdb=$ROOT/usr/lib/systemd/boot/efi/systemd-bootx64.efi
+  [[ ${SECUREBOOT-} == shim ]] && return 0 # handled by _base_shim, after yay exists
   if ! _sb_has_keys; then
-    _sb_enabled && note "Secure Boot está activo pero sbctl no tiene claves: pon el firmware en Setup Mode y ejecuta sudo sbctl create-keys && sudo sbctl enroll-keys -m"
+    _sb_enabled && note "Secure Boot está activo pero sbctl no tiene claves: pon el firmware en Setup Mode y ejecuta sudo sbctl create-keys && sudo sbctl enroll-keys -m (sin Setup Mode: SECUREBOOT=\"shim\" en host.conf, ver README)"
     return 0
   fi
   pkg_install sbctl || return 1
@@ -108,7 +109,140 @@ _base_secureboot() {
   run $SUDO mkinitcpio -P
 }
 
+# Shim state queries (test seams). They never mutate anything.
+_esp_path() { $SUDO bootctl --print-esp-path 2> /dev/null; }
+# _esp_disk_part <esp>: print "<disk> <partition number>" of the partition mounted at esp.
+_esp_disk_part() {
+  local src disk part
+  src=$(findmnt -no SOURCE "$1" 2> /dev/null) || return 1
+  disk=$(lsblk -no PKNAME "$src" 2> /dev/null | head -n1)
+  part=$(cat "/sys/class/block/${src##*/}/partition" 2> /dev/null)
+  [[ -n ${disk// /} && -n $part ]] || return 1
+  printf '/dev/%s %s\n' "${disk// /}" "$part"
+}
+# _shim_file <name>: path of that file in the installed shim-signed package.
+_shim_file() { pacman -Qlq shim-signed 2> /dev/null | grep -m1 "/$1\$"; }
+_efi_entries() { $SUDO efibootmgr 2> /dev/null; }
+_efi_has_sbat() { objdump -h "$1" 2> /dev/null | grep -q '[[:space:]]\.sbat[[:space:]]'; }
+_mok_state() { $SUDO mokutil --test-key "$1" 2>&1; }
+
+SHIM_LOADER='\EFI\arch-shim\shimx64.efi'
+SHIM_LABEL='Arch Linux (shim)'
+
+# _shim_boot_first <efibootmgr output>: put the existing shim entry first in BootOrder.
+# Returns 2 when there is no shim entry.
+_shim_boot_first() {
+  local num order rest
+  num=$(grep -iF 'arch-shim\shimx64.efi' <<< "$1" | grep -oE '^Boot[0-9A-Fa-f]{4}' | head -n1)
+  num=${num#Boot}
+  [[ -n $num ]] || return 2
+  order=$(sed -n 's/^BootOrder: *//p' <<< "$1")
+  [[ ${order%%,*} == "$num" ]] && return 0
+  rest=$(tr ',' '\n' <<< "$order" | grep -vixF "$num" | paste -sd,)
+  run $SUDO efibootmgr -o "$num${rest:+,$rest}"
+}
+
+# _base_shim: Secure Boot without firmware Setup Mode. The firmware trusts shim (signed by
+# Microsoft); shim trusts the sbctl db key, enrolled as a MOK. Chain:
+# firmware -> shimx64.efi -> grubx64.efi (systemd-boot signed with the db key) -> signed UKIs.
+# sbctl keeps grubx64.efi (saved with -s) and the UKIs (mkinitcpio post hook) signed.
+_base_shim() {
+  local sdb=$ROOT/usr/lib/systemd/boot/efi/systemd-bootx64.efi esp dir f src der state entries dp disk part rc
+  local -a hook=()
+  pkg_install sbctl mokutil efibootmgr || return 1
+  aur_install shim-signed || return 1
+  esp=$(_esp_path)
+  if [[ -z $esp ]]; then
+    FAILED_CMD="bootctl --print-esp-path"
+    warn "No se encontró la partición EFI (bootctl --print-esp-path)"
+    return 1
+  fi
+  # shim >= 15.4 refuses a second stage without an SBAT section.
+  if [[ "$DRY_RUN" != 1 ]] && ! _efi_has_sbat "$sdb"; then
+    FAILED_CMD="objdump -h $sdb"
+    warn "systemd-boot no tiene sección SBAT y shim lo rechazaría; no se configura shim"
+    return 1
+  fi
+  dir=$ROOT$esp/EFI/arch-shim
+  # fbx64.efi is left out on purpose: shim only uses it from EFI/BOOT.
+  for f in shimx64.efi mmx64.efi; do
+    src=$(_shim_file "$f")
+    if [[ -z $src ]]; then
+      if [[ "$DRY_RUN" != 1 ]]; then
+        FAILED_CMD="pacman -Qlq shim-signed"
+        warn "shim-signed no contiene $f"
+        return 1
+      fi
+      src="<shim-signed>/$f"
+    fi
+    _priv sudo cmp -s "$src" "$dir/$f" || run $SUDO install -Dm644 "$src" "$dir/$f" || return 1
+    hook+=("install -m644 $src $esp/EFI/arch-shim/$f")
+  done
+  _priv sudo test -d "$ROOT/etc/pacman.d/hooks" || run $SUDO mkdir -p "$ROOT/etc/pacman.d/hooks" || return 1
+  write_file "$ROOT/etc/pacman.d/hooks/zz-arch-shim.hook" "[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = shim-signed
+
+[Action]
+Description = Copying shim to the EFI system partition...
+When = PostTransaction
+Exec = /usr/bin/sh -c '${hook[0]} && ${hook[1]}'" sudo || return 1
+
+  # The keys are never enrolled in the firmware here: no Setup Mode needed.
+  _sb_has_keys || run $SUDO sbctl create-keys || return 1
+  # shim loads grubx64.efi from its own directory; -s lets sbctl's pacman hook re-sign it.
+  run $SUDO sbctl sign -s -o "$dir/grubx64.efi" "$sdb" || return 1
+  run $SUDO mkinitcpio -P || return 1
+  soft_run $SUDO sbctl verify
+
+  der="<mok.der>"
+  [[ "$DRY_RUN" == 1 ]] || der=$(mktemp --suffix=.der) || return 1
+  run $SUDO openssl x509 -in "$ROOT/var/lib/sbctl/keys/db/db.pem" -outform DER -out "$der" || return 1
+  state=""
+  [[ "$DRY_RUN" == 1 ]] || state=$(_mok_state "$der")
+  if [[ $state != *"is already enrolled"* && $state != *"already in the enrollment request"* ]]; then
+    log "mokutil pide una contraseña de un solo uso: la escribirás otra vez en MokManager al reiniciar"
+    run $SUDO mokutil --import "$der" || { [[ "$DRY_RUN" == 1 ]] || rm -f "$der"; return 1; }
+    note "Secure Boot (shim): reinicia; en la pantalla azul de MokManager elige Enroll MOK > Continue > Yes, escribe la contraseña de mokutil y elige Reboot. Después activa Secure Boot en la BIOS y comprueba con: mokutil --sb-state"
+  fi
+  [[ "$DRY_RUN" == 1 ]] || rm -f "$der"
+
+  entries=$(_efi_entries)
+  _shim_boot_first "$entries" && rc=0 || rc=$?
+  [[ $rc == 1 ]] && return 1
+  if [[ $rc == 2 ]]; then
+    dp=$(_esp_disk_part "$esp")
+    read -r disk part <<< "$dp"
+    if [[ -z $disk || -z $part ]]; then
+      FAILED_CMD="findmnt -no SOURCE $esp"
+      warn "No se pudo averiguar el disco y la partición de $esp"
+      return 1
+    fi
+    run $SUDO efibootmgr --create --disk "$disk" --part "$part" --loader "$SHIM_LOADER" --label "$SHIM_LABEL" || return 1
+    # efibootmgr puts a new entry first; make sure of it on real runs.
+    [[ "$DRY_RUN" == 1 ]] || _shim_boot_first "$(_efi_entries)" || return 1
+  fi
+  note "Secure Boot (shim): sbctl verify marca shimx64.efi y mmx64.efi como no firmados; es normal (los firma Microsoft). No los firmes con sbctl"
+}
+
 module_base() {
+  case ${SECUREBOOT-} in
+    "") ;;
+    shim)
+      if [[ "$BOOTLOADER" != systemd-boot ]]; then
+        FAILED_CMD="SECUREBOOT=shim"
+        warn "SECUREBOOT=shim solo funciona con systemd-boot (bootloader: $BOOTLOADER)"
+        return 1
+      fi
+      ;;
+    *)
+      FAILED_CMD="SECUREBOOT=$SECUREBOOT"
+      warn "Valor no válido de SECUREBOOT: \"$SECUREBOOT\" (usa \"\" o \"shim\")"
+      return 1
+      ;;
+  esac
   log "Configurando sistema base..."
   _base_pacman_conf
   run $SUDO pacman -Syu --noconfirm
@@ -149,5 +283,8 @@ compression-algorithm = zstd" sudo
     "net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr" sudo
 
-  _base_yay
+  _base_yay || return 1
+  # Needs yay for shim-signed (AUR), so it runs last.
+  [[ ${SECUREBOOT-} == shim ]] && { _base_shim || return 1; }
+  return 0
 }

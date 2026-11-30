@@ -9,7 +9,7 @@ source "$INSTALL_DIR/lib/detect.sh"
 
 ALL_MODULES=(base snapshots gpu laptop desktop theme shell gaming dev)
 MODULES_DIR="$INSTALL_DIR/modules"
-CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR)
+CONF_KEYS=(CPU GPU LAPTOP FS BOOTLOADER ENCRYPTED KERNELS BLUETOOTH MODULES PRINTING GAMING_LAUNCHERS SCX BRAVE ACCENT CLAUDE_SETUP_DIR SECUREBOOT)
 MENU=0
 ONLY=""
 
@@ -57,7 +57,7 @@ defaults_from_detection() {
   CPU=$(detect_cpu) GPU=$(detect_gpu) LAPTOP=$(detect_laptop) FS=$(detect_fs)
   BOOTLOADER=$(detect_bootloader) ENCRYPTED=$(detect_encrypted)
   KERNELS=$(detect_kernels) BLUETOOTH=$(detect_bluetooth)
-  PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0 ACCENT=blue CLAUDE_SETUP_DIR=""
+  PRINTING=0 GAMING_LAUNCHERS="" SCX=1 BRAVE=0 ACCENT=blue CLAUDE_SETUP_DIR="" SECUREBOOT=""
   local m list=()
   for m in "${ALL_MODULES[@]}"; do
     [[ $m == snapshots && $FS != btrfs ]] && continue
